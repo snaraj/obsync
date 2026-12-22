@@ -1,7 +1,5 @@
 > Esta tradução acompanha o [original em inglês](../../README.md). O texto em inglês é o canônico; comandos, opções, URLs e marcadores de posição não mudam.
 
-<img src="../../brand/obsync-icon-256.png" alt="ícone do obsync: dois anéis entrelaçados" width="96" height="96">
-
 # Self Hosted Private Sync
 
 Sincronização ao vivo, auto-hospedada e criptografada de ponta a ponta para o
@@ -13,74 +11,51 @@ assinatura nem conta em nenhum outro lugar.
 
 **Algo não está funcionando? → [Solução de problemas](https://snaraj.github.io/obsync/troubleshooting/) (em inglês)**
 
-## Encontre o que você precisa
-
-Todas as páginas também estão no [site da documentação](https://snaraj.github.io/obsync/) (em inglês).
-
-### Usar o obsync
-
-| Eu quero… | Vá para |
-| --- | --- |
-| Escolher como meus dispositivos chegam ao meu servidor | [Escolha a sua configuração](../setup.md) |
-| Configurar tudo na minha rede de casa, com cada tela do celular | [Mesma rede, passo a passo](../same-network.md) |
-| Instalar o plugin | [Instalar o plugin](../community-plugin.md) |
-| Configurar meu primeiro dispositivo | [Início rápido](../quickstart.md) |
-| Parear um celular ou outro computador | [Parear o seu celular](../quickstart.md#pair-your-phone) |
-| Saber o que o ícone de status e os comandos significam | [Uso diário](../daily-use.md) e [Como ler a barra de status](../troubleshooting.md#reading-the-status-bar) |
-| Recuperar uma versão anterior de uma nota | [Restaurar uma versão guardada](../daily-use.md#restore-a-retained-version) |
-| Saber o que uma configuração faz | [Configurações](../settings.md) |
-| Lidar com uma cópia de conflito | [Conflitos](../conflicts.md) |
-| Resolver um problema | [Solução de problemas](../troubleshooting.md) |
-| Voltar a entrar depois de perder um dispositivo | [Recuperação](../recovery.md) |
-| Levar meu cofre para outro servidor | [Mudar este cofre para outro servidor](../recovery.md#moving-this-vault-to-a-different-server) |
-
-### Rodar um servidor
-
-| Eu quero… | Vá para |
-| --- | --- |
-| Rodar meu servidor com Docker ou Compose | [Rodar o servidor](../server.md) |
-| Colocá-lo atrás do meu próprio proxy (Caddy, nginx, Traefik, HAProxy) | [Já tem um terminador TLS](../server.md#already-have-a-tls-terminator-docker) |
-| Rodá-lo sem contêiner, com o systemd | [O binário estático](../server.md#without-a-container-the-static-binary) |
-| Rodar meu servidor no Kubernetes | [Kubernetes](../kubernetes.md) e a [referência do chart](../../chart/README.md) |
-| Alcançar meu servidor fora de casa, pela minha própria VPN ou proxy | [Alcançá-lo de fora da sua LAN](../server.md#reaching-it-from-outside-your-lan) |
-| Usar a Cloudflare (opcional) | [Cloudflare](cloudflare.md) |
-| Confiar no certificado do meu servidor em cada dispositivo | [Confiar na autoridade certificadora](../server.md#trust-the-certificate-authority-once-per-device) |
-| Saber de quanta memória e de quanto disco ele precisa | [De quanta memória ele precisa](../server.md#how-much-memory-it-needs) e [Armazenamento](../storage.md) |
-| Fazer backup do meu servidor | [Faça backup dos dois volumes](../server.md#back-up-the-two-volumes) |
-| Atualizar meu servidor | [Atualizar por digest](../server.md#upgrade-by-digest) |
-| Ver meus dispositivos e revogar um deles | [O painel](../dashboard.md) |
-| Apagar meu servidor e começar de novo | [Limpar um servidor](../purge.md) |
-| Ver o que mudou em cada versão | [`CHANGELOG.md`](../../CHANGELOG.md) |
-
-### Confiança e privacidade
-
-| Eu quero… | Vá para |
-| --- | --- |
-| Saber o que este plugin toca no meu dispositivo e na minha rede | [O que este plugin acessa](#o-que-este-plugin-acessa) |
-| Entender o que é criptografado e o que o servidor pode ver | [Modelo de ameaças](../threat-model.md) e [o modelo de ameaças do painel](../security/dashboard.md) |
-| Relatar um problema de segurança | [`SECURITY.md`](../../SECURITY.md) |
-
-### Por dentro do projeto
-
-Para quem contribui e revisa: [`CONTRIBUTING.md`](../../CONTRIBUTING.md),
-[arquitetura](../architecture.md), [protocolo](../protocol.md),
-[benchmarks](../benchmarks.md), [sessões de validação em dispositivos](../validation-runs/)
-e [todas as páginas](../README.md).
+- [Mesma rede, passo a passo](../same-network.md)
+- [Início rápido](../quickstart.md)
 
 ## Instalar
-
-![As configurações do plugin abrindo com Get started: a linha Setup guide e o seu botão Open the guide, acima do campo Server URL](../assets/settings-get-started.png)
 
 Instale o plugin em **Configurações → Plugins não oficiais → Procurar**.
 Busque **Self Hosted Private Sync** (id do plugin `obsync-private-sync`). Ele
 precisa do Obsidian 1.13.0 ou mais novo. As configurações dele abrem com o
 guia de configuração, a um clique de distância.
 
-> [!IMPORTANT]
 > - Ele sincroniza com um servidor que **você** roda: sem serviço hospedado, sem conta em outro lugar.
-> - Faça backup do seu cofre antes; guarde a frase de recuperação de 24 palavras fora do dispositivo que a gerou.
+> - Faça primeiro um backup do seu cofre. Guarde a cópia de recuperação completa fora deste dispositivo, incluindo o marcador de formato `obsync-recovery-v2` e as 24 palavras.
 > - Nunca o rode junto de outra sincronização (Obsidian Sync, uma pasta na nuvem, outro plugin) no mesmo cofre.
 > - Software jovem: leia a entrada do [`CHANGELOG.md`](../../CHANGELOG.md) da sua versão, atualize todos os dispositivos e saiba o que cada [sessão de validação](../validation-runs/) cobriu.
+
+![As configurações do plugin abrindo com Get started: a linha Setup guide e o seu botão Open the guide, acima do campo Server URL](../assets/settings-get-started.png)
+
+## Encontre o que você precisa
+
+Todas as páginas também estão no [site da documentação](https://snaraj.github.io/obsync/) (em inglês).
+
+**Usar o obsync**
+
+[Escolha a sua configuração](../setup.md) · [Uso diário](../daily-use.md) · [Conflitos](../conflicts.md) · [Recuperação](../recovery.md)
+
+**Rodar um servidor**
+
+[Rodar o servidor](../server.md) · [Kubernetes](../kubernetes.md) · [O painel](../dashboard.md)
+
+**Confiança e privacidade**
+
+[Modelo de ameaças](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[todas as páginas](../README.md)
+
+## O que este plugin acessa
+
+- **O seu servidor, e mais nada.** Toda requisição vai para a **Server URL** que você digita; sem telemetria, sem terceiros.
+- **Uma conta nesse servidor**, criada a partir do token de configuração; a sua conta do Obsidian não tem papel nenhum.
+- **Os GitHub Releases, pelo Obsidian**, para instalar e atualizar; o Obsidian ignora os arquivos extras do release.
+- **A lista de arquivos do seu cofre**, para decidir o que sincronizar; pastas ocultas (`.obsidian`, `.git`) e pastas que são links simbólicos ficam de fora.
+- **A área de transferência, apenas escrita** por **Copy code** e **Copy link** em **Pair a new device**, nunca lida.
+- **O seu navegador, quando você pede o guia de configuração.** O guia do projeto abre nele; o próprio plugin não envia nada.
+
+O que o servidor pode e o que não pode ver: [`SECURITY.md`](../../SECURITY.md) e o [modelo de ameaças](../threat-model.md).
 
 ## Começar a sincronizar
 
@@ -136,17 +111,6 @@ primeiro dispositivo e depois pareie os outros.
 Já tem HTTPS na frente, vindo de um proxy ou de um túnel em que você confia?
 Rode o [servidor puro](../server.md#already-have-a-tls-terminator-docker) no
 lugar deste caminho.
-
-## O que este plugin acessa
-
-- **O seu servidor, e mais nada.** Toda requisição vai para a **Server URL** que você digita; sem telemetria, sem terceiros.
-- **Uma conta nesse servidor**, criada a partir do token de configuração; a sua conta do Obsidian não tem papel nenhum.
-- **Os GitHub Releases, pelo Obsidian**, para instalar e atualizar; o Obsidian ignora os arquivos extras do release.
-- **A lista de arquivos do seu cofre**, para decidir o que sincronizar; pastas ocultas (`.obsidian`, `.git`) e pastas que são links simbólicos ficam de fora.
-- **A área de transferência, apenas escrita** por **Copy code** e **Copy link** em **Pair a new device**, nunca lida.
-- **O seu navegador, quando você pede o guia de configuração.** O guia do projeto abre nele; o próprio plugin não envia nada.
-
-O que o servidor pode e o que não pode ver: [`SECURITY.md`](../../SECURITY.md) e o [modelo de ameaças](../threat-model.md).
 
 ## Versões
 

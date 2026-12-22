@@ -1,7 +1,5 @@
 > Bu çeviri [İngilizce aslını](../../README.md) izler. Esas olan İngilizce metindir; komutlar, seçenekler, URL'ler ve yer tutucular olduğu gibi kalır.
 
-<img src="../../brand/obsync-icon-256.png" alt="obsync simgesi: iç içe geçmiş iki halka" width="96" height="96">
-
 # Self Hosted Private Sync
 
 [Obsidian](https://obsidian.md) için kendi sunucunuzda barındırılan, uçtan uca
@@ -12,74 +10,51 @@ masaüstünde ve mobilde çalışır. Abonelik yok, başka hiçbir yerde hesap y
 
 **Bir şey çalışmıyor mu? → [Sorun giderme](https://snaraj.github.io/obsync/troubleshooting/) (İngilizce)**
 
-## Aradığınızı bulun
-
-Her sayfa [belge sitesinde](https://snaraj.github.io/obsync/) de var (İngilizce).
-
-### obsync'i kullanmak
-
-| Şunu istiyorum… | Gidilecek yer |
-| --- | --- |
-| Cihazlarımın sunucuma nasıl ulaşacağını seçmek | [Kurulumunuzu seçin](../setup.md) |
-| Her şeyi ev ağımda, telefonun her ekranıyla kurmak | [Aynı ağ, adım adım](../same-network.md) |
-| Eklentiyi kurmak | [Eklentiyi kurun](../community-plugin.md) |
-| İlk cihazımı kurmak | [Hızlı başlangıç](../quickstart.md) |
-| Bir telefonu ya da başka bir bilgisayarı eşlemek | [Telefonunuzu eşleyin](../quickstart.md#pair-your-phone) |
-| Durum simgesinin ve komutların ne anlama geldiğini bilmek | [Günlük kullanım](../daily-use.md) ve [Durum çubuğunu okumak](../troubleshooting.md#reading-the-status-bar) |
-| Bir notun eski bir sürümünü geri almak | [Saklanan bir sürümü geri yükleyin](../daily-use.md#restore-a-retained-version) |
-| Bir ayarın ne yaptığını bilmek | [Ayarlar](../settings.md) |
-| Bir çakışma kopyasıyla başa çıkmak | [Çakışmalar](../conflicts.md) |
-| Bir sorunu düzeltmek | [Sorun giderme](../troubleshooting.md) |
-| Bir cihazı kaybettikten sonra yeniden girmek | [Kurtarma](../recovery.md) |
-| Kasamı başka bir sunucuya taşımak | [Bu kasayı başka bir sunucuya taşımak](../recovery.md#moving-this-vault-to-a-different-server) |
-
-### Sunucu çalıştırmak
-
-| Şunu istiyorum… | Gidilecek yer |
-| --- | --- |
-| Sunucumu Docker ya da Compose ile çalıştırmak | [Sunucuyu çalıştırma](../server.md) |
-| Onu kendi vekil sunucumun arkasına koymak (Caddy, nginx, Traefik, HAProxy) | [Zaten bir TLS sonlandırıcınız var](../server.md#already-have-a-tls-terminator-docker) |
-| Onu konteyner olmadan, systemd altında çalıştırmak | [Statik ikili dosya](../server.md#without-a-container-the-static-binary) |
-| Sunucumu Kubernetes'te çalıştırmak | [Kubernetes](../kubernetes.md) ve [chart başvurusu](../../chart/README.md) |
-| Sunucuma evden uzaktayken kendi VPN'im ya da vekil sunucum üzerinden ulaşmak | [Ona yerel ağınızın dışından ulaşmak](../server.md#reaching-it-from-outside-your-lan) |
-| Cloudflare kullanmak (isteğe bağlı) | [Cloudflare](cloudflare.md) |
-| Sunucumun sertifikasına her cihazda güvenmek | [Sertifika yetkilisine güvenin](../server.md#trust-the-certificate-authority-once-per-device) |
-| Ne kadar bellek ve disk gerektiğini bilmek | [Ne kadar bellek gerekir](../server.md#how-much-memory-it-needs) ve [Depolama](../storage.md) |
-| Sunucumu yedeklemek | [İki birimi yedekleyin](../server.md#back-up-the-two-volumes) |
-| Sunucumu yükseltmek | [Digest ile yükseltin](../server.md#upgrade-by-digest) |
-| Cihazlarımı görmek ve birini iptal etmek | [Pano](../dashboard.md) |
-| Sunucumu silip baştan başlamak | [Bir sunucuyu temizlemek](../purge.md) |
-| Her sürümde neyin değiştiğini görmek | [`CHANGELOG.md`](../../CHANGELOG.md) |
-
-### Güven ve gizlilik
-
-| Şunu istiyorum… | Gidilecek yer |
-| --- | --- |
-| Bu eklentinin cihazımda ve ağımda neye dokunduğunu bilmek | [Bu eklenti neye erişir](#bu-eklenti-neye-erişir) |
-| Neyin şifrelendiğini ve sunucunun neyi görebildiğini anlamak | [Tehdit modeli](../threat-model.md) ve [panonun tehdit modeli](../security/dashboard.md) |
-| Bir güvenlik sorununu bildirmek | [`SECURITY.md`](../../SECURITY.md) |
-
-### Projenin içi
-
-Katkıda bulunanlar ve gözden geçirenler için: [`CONTRIBUTING.md`](../../CONTRIBUTING.md),
-[mimari](../architecture.md), [protokol](../protocol.md),
-[kıyaslamalar](../benchmarks.md), [cihaz doğrulama çalıştırmaları](../validation-runs/)
-ve [tüm sayfalar](../README.md).
+- [Aynı ağ, adım adım](../same-network.md)
+- [Hızlı başlangıç](../quickstart.md)
 
 ## Kurulum
-
-![Eklentinin ayarları Get started ile açılıyor: Setup guide satırı ve Open the guide düğmesi, Server URL alanının üstünde](../assets/settings-get-started.png)
 
 Eklentiyi **Ayarlar → Topluluk Eklentileri → Göz at** yolundan kurun.
 **Self Hosted Private Sync** adını arayın (eklenti kimliği
 `obsync-private-sync`). Obsidian 1.13.0 veya daha yenisi gerekir. Ayarları
 kurulum kılavuzuyla başlar; kılavuzu tek bir düğmeyle açarsınız.
 
-> [!IMPORTANT]
 > - **Sizin** çalıştırdığınız bir sunucuyla eşitlenir: barındırılan bir hizmet yok, başka hiçbir yerde hesap yok.
-> - Önce kasanızı yedekleyin; 24 kelimelik kurtarma ifadesini, onu üreten cihazın dışında saklayın.
+> - Önce kasanızı yedekleyin. Biçim işareti `obsync-recovery-v2` ve 24 kelimenin tamamı dahil olmak üzere kurtarma yedeğinin tümünü bu cihazın dışında saklayın.
 > - Onu tek bir kasa üzerinde başka bir eşitlemenin (Obsidian Sync, bir bulut klasörü, başka bir eklenti) yanında asla çalıştırmayın.
 > - Genç yazılım: sürümünüzün [`CHANGELOG.md`](../../CHANGELOG.md) girdisini okuyun, her cihazı güncelleyin ve her [doğrulama çalıştırmasının](../validation-runs/) neyi kapsadığını bilin.
+
+![Eklentinin ayarları Get started ile açılıyor: Setup guide satırı ve Open the guide düğmesi, Server URL alanının üstünde](../assets/settings-get-started.png)
+
+## Aradığınızı bulun
+
+Her sayfa [belge sitesinde](https://snaraj.github.io/obsync/) de var (İngilizce).
+
+**obsync'i kullanmak**
+
+[Kurulumunuzu seçin](../setup.md) · [Günlük kullanım](../daily-use.md) · [Çakışmalar](../conflicts.md) · [Kurtarma](../recovery.md)
+
+**Sunucu çalıştırmak**
+
+[Sunucuyu çalıştırma](../server.md) · [Kubernetes](../kubernetes.md) · [Pano](../dashboard.md)
+
+**Güven ve gizlilik**
+
+[Tehdit modeli](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[tüm sayfalar](../README.md)
+
+## Bu eklenti neye erişir
+
+- **Kendi sunucunuz, başka hiçbir yer.** Her istek, yazdığınız **Server URL** adresine gider; telemetri yok, üçüncü taraf yok.
+- **O sunucudaki bir hesap**, kurulum belirtecinden oluşturulur; Obsidian hesabınızın bunda hiçbir rolü yoktur.
+- **Kurulum ve güncelleme için, Obsidian üzerinden GitHub Releases**; Obsidian sürümdeki fazladan dosyaları yok sayar.
+- **Kasanızın dosya listesi**, neyin eşitleneceğine karar vermek için; gizli (`.obsidian`, `.git`) ve sembolik bağlantılı klasörler atlanır.
+- **Kopyalama panosu, yalnızca yazılır**: ona yalnızca **Pair a new device** içindeki **Copy code** ve **Copy link** yazar, asla okunmaz.
+- **Kurulum kılavuzunu istediğinizde tarayıcınız.** Projenin kılavuzu orada açılır; eklentinin kendisi hiçbir şey göndermez.
+
+Sunucunun neyi görebildiği ve neyi göremediği: [`SECURITY.md`](../../SECURITY.md) ve [tehdit modeli](../threat-model.md).
 
 ## Eşitlemeye başlayın
 
@@ -136,17 +111,6 @@ izleyin: ilk cihazı kurun, sonra diğerlerini eşleyin.
 var? Bunun yerine
 [yalın sunucuyu](../server.md#already-have-a-tls-terminator-docker)
 çalıştırın.
-
-## Bu eklenti neye erişir
-
-- **Kendi sunucunuz, başka hiçbir yer.** Her istek, yazdığınız **Server URL** adresine gider; telemetri yok, üçüncü taraf yok.
-- **O sunucudaki bir hesap**, kurulum belirtecinden oluşturulur; Obsidian hesabınızın bunda hiçbir rolü yoktur.
-- **Kurulum ve güncelleme için, Obsidian üzerinden GitHub Releases**; Obsidian sürümdeki fazladan dosyaları yok sayar.
-- **Kasanızın dosya listesi**, neyin eşitleneceğine karar vermek için; gizli (`.obsidian`, `.git`) ve sembolik bağlantılı klasörler atlanır.
-- **Kopyalama panosu, yalnızca yazılır**: ona yalnızca **Pair a new device** içindeki **Copy code** ve **Copy link** yazar, asla okunmaz.
-- **Kurulum kılavuzunu istediğinizde tarayıcınız.** Projenin kılavuzu orada açılır; eklentinin kendisi hiçbir şey göndermez.
-
-Sunucunun neyi görebildiği ve neyi göremediği: [`SECURITY.md`](../../SECURITY.md) ve [tehdit modeli](../threat-model.md).
 
 ## Sürümler
 
