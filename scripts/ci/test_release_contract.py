@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -88,7 +89,7 @@ class Repository:
         "GIT_COMMITTER_EMAIL": "39077795+snaraj@users.noreply.github.com",
         "GIT_AUTHOR_DATE": "2026-09-07T00:00:00+00:00",
         "GIT_COMMITTER_DATE": "2026-09-07T00:00:00+00:00",
-        "PATH": "/usr/bin:/bin:/usr/local/bin",
+        "PATH": os.environ["PATH"],
     }
 
     def __init__(self, root: Path) -> None:
@@ -304,9 +305,10 @@ class TheClassifier(GitFixture):
         self.assertTrue(contract.is_documentation_path("docs/nested/deep.md"))
 
     def test_a_workflow_contract_or_test_only_range_classifies_no_artifact(self):
-        # Requirement 10: nothing shipped is built from these trees, so a range
+        # Requirement 10: nothing shipped is built from these paths, so a range
         # confined to them is no release of byte-identical product.
         head = self.repository.commit({
+            "Makefile": "check:\n",
             ".github/workflows/pr-gate.yml": "name: gate\n",
             "scripts/ci/test_x.py": "pass\n",
             "scripts/validation/run.sh": "true\n",
@@ -325,12 +327,28 @@ class TheClassifier(GitFixture):
         # STARTS like a no-artifact tree is not inside it.
         for path in ("Dockerfile", "Cargo.lock", "plugin/package-lock.json", "rust-toolchain.toml",
                      ".dockerignore", "plugin/src/main.ts", "plugin/tests/x.mjs", ".githubx/a.yml",
-                     "scripts/cix/a.py", "crates/obsyncd/src/tests/a.rs", "chart/templates/x.yaml"):
+                     "scripts/cix/a.py", "crates/obsyncd/src/tests/a.rs", "chart/templates/x.yaml",
+                     "Makefile.in", "plugin/Makefile", "GNUmakefile"):
             with self.subTest(path=path):
                 self.assertFalse(contract.is_no_artifact_path(path))
         head = self.repository.commit({"Dockerfile": "FROM scratch\n"}, "image")
         with self.assertRaisesRegex(contract.ContractError, "without one exact release step: Dockerfile"):
             self.classify(self.base, head)
+
+    def test_nothing_shipped_is_built_from_the_makefile(self):
+        # What earns the Makefile its place in NO_ARTIFACT_FILES. A workflow
+        # that runs make, or an image stage that copies the file or the whole
+        # context, ends that and must take it out again.
+        root = Path(__file__).resolve().parents[2]
+        for path in sorted((root / ".github/workflows").glob("*.yml")):
+            with self.subTest(workflow=path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"(?m)(^\s*(- )?(run: *)?|[;&|(] *)make(\s|$)")
+        copies = [line.split()[1:-1] for line in (root / "Dockerfile").read_text(encoding="utf-8").splitlines()
+                  if line.startswith(("COPY ", "ADD "))]
+        self.assertTrue(copies, "the Dockerfile copies nothing, so this checks nothing")
+        for sources in copies:
+            with self.subTest(copies=sources):
+                self.assertFalse({".", "./", "*", "Makefile", "./Makefile"} & set(sources))
 
     def test_no_release_lock_is_a_no_artifact_path(self):
         for path in (*contract.RELEASE_LOCK_PATHS, "plugin/manifest.json"):

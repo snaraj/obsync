@@ -11,7 +11,7 @@ PASS on a capture of the same shape carrying only random ciphertext. A change
 that made the scanner miss an encoding, or pass everything, turns one of these
 red.
 
-Run by the gate under `python3 -B -m unittest discover -s scripts/ci`.
+Run by the gate under `python3 -B scripts/ci/run_python_tests.py`.
 """
 
 import base64

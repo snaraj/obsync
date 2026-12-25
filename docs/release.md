@@ -47,7 +47,7 @@ release's own `manifest.json`.
 
 Two verdicts, no flag: `artifact` (any other path changed, and every lock
 advanced exactly one release step) or `no-artifact` (every commit confined to
-root `AGENTS.md`, `README.md`, `.gitignore`, Markdown under `docs/`, and the
+root `AGENTS.md`, `README.md`, `.gitignore`, `Makefile`, Markdown under `docs/`, and the
 CI and test trees nothing shipped is built from, `NO_ARTIFACT_TREES` in
 `scripts/ci/release_contract.py`; no lock touched).
 

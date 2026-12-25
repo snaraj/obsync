@@ -57,7 +57,7 @@ chart: ## Helm lint, render, and the rendered pins
 	python3 -B scripts/ci/chart_pins.py all
 
 contracts: ## Repository contract suites
-	python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'
+	python3 -B scripts/ci/run_python_tests.py
 
 # BOTH scans decide this target. The working-tree scan used to end in `;`, so a
 # `leaks found` verdict on it was discarded and `make secrets` -- and therefore

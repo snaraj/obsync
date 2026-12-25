@@ -164,7 +164,7 @@ Numbered for citation, repo-scoped, none negotiable in code:
     `VERSION`, the workspace `version` in `Cargo.toml`, chart `version` and
     `appVersion`, `chart/values.yaml` `image.tag` (`vX.Y.Z`),
     root `manifest.json` `version`, and the `CHANGELOG.md` `X.Y.Z` entry.
-    A range confined to root `AGENTS.md`, `README.md`, `.gitignore`,
+    A range confined to root `AGENTS.md`, `README.md`, `.gitignore`, `Makefile`,
     Markdown under `docs/` and the CI and test trees nothing shipped is built
     from (`NO_ARTIFACT_TREES`, `scripts/ci/release_contract.py`) is
     no-artifact and advances nothing. Two verdicts, no flag: any other path
@@ -270,7 +270,7 @@ explicit boundary, not a claim that the source contains no provider strings.
 `cargo test --workspace`, coverage against `RUST_COVERAGE_FLOOR`, the plugin
 build and `node --test`, the release Rust CLI build and `python3 cli/check.py`,
 chart lint plus the pin scripts under `scripts/ci`,
-the contract suites (`python3 -B -m unittest discover -s scripts/ci`), and
+the contract suites (`python3 -B scripts/ci/run_python_tests.py`), and
 both secret scans. Frontend and backend checks run once, natively; only the
 final image stage is per-target.
 
