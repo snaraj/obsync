@@ -693,7 +693,7 @@ class MutatedSourcesAreRefused(unittest.TestCase):
             "      - name: Prove the built site loads nothing from a third party\n",
             "      - name: Upload the Pages artifact\n"
             "        if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n"
-            "        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0\n"
+            "        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1\n"
             "        with:\n          path: site\n"
             "      - name: Prove the built site loads nothing from a third party\n",
         )

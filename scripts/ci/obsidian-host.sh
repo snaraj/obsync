@@ -32,7 +32,7 @@
 # (alpinelinux.org latest-releases.yaml).
 #
 # usage: obsidian-host.sh <obsyncd>   (macOS: a native build; Windows: the static linux/amd64 build)
-# Requires: curl, openssl, node, tar/unzip; plugin/dist built.
+# Requires: curl, openssl, node, tar (on Windows, the system's own); plugin/dist built.
 set -euo pipefail
 
 readonly OBSIDIAN_DMG='Obsidian-1.13.7.dmg 05daa54f5e1a4458f75da29f8faaa17e8e37ae16998432537f674c626db99bce'
@@ -223,7 +223,10 @@ if [ "${os}" = macos ]; then
   caddy="${scratch}/caddy"
 else
   fetch https://github.com/caddyserver/caddy/releases/download/v2.10.2 "${CADDY_WINDOWS}" "${scratch}/caddy.zip"
-  unzip -q -o "${scratch}/caddy.zip" caddy.exe -d "${scratch}"
+  # Windows' own tar, by path: it reads a zip and fails on a damaged one. The
+  # runner's Git no longer brings `unzip`, and its `tar` cannot read a zip.
+  "$(cygpath -S)/tar.exe" -xf "$(native "${scratch}/caddy.zip")" -C "$(native "${scratch}")" caddy.exe \
+    || deny 'the Windows tar could not unpack caddy.exe from its archive'
   caddy="${scratch}/caddy.exe"
 fi
 tls="$(native "${scratch}")"
