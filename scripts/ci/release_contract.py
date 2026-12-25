@@ -11,8 +11,8 @@ THE SEVEN LOCKSTEP LOCKS. `VERSION`, the workspace `version` in `Cargo.toml`,
 heading. Six files, seven facts, one number.
 
 THE CLASSIFIER HAS TWO VERDICTS AND NO FLAG. A range whose every commit is
-confined to root `AGENTS.md`, `README.md`, `.gitignore`, Markdown under
-`docs/`, and the CI and test trees no shipped artifact is built from
+confined to root `AGENTS.md`, `README.md`, `.gitignore`, `Makefile`, Markdown
+under `docs/`, and the CI and test trees no shipped artifact is built from
 (`NO_ARTIFACT_TREES`) is `no-artifact` and must advance nothing. Anything else
 is `artifact` and must advance every lock exactly ONE SEMVER STEP from its
 protected base -- one patch, one minor, or one major, and nothing else. A path
@@ -184,6 +184,11 @@ NO_ARTIFACT_TREES = (
     "crates/obsyncd/tests/",
     "crates/obsyncd/mutants/",
 )
+# The local gate's recipes. CI runs `make` only for `make help`, in
+# makefile-invariants.sh, and no image stage can read the Makefile, so changing
+# which command `make check` runs changes no artifact. test_release_contract.py
+# holds both facts to the files themselves.
+NO_ARTIFACT_FILES = frozenset({"Makefile"})
 # Versions merged before the publisher existed in its present form. v0.1.6 and
 # v0.1.7 reached main untagged and immutable successors superseded them, so
 # publishing either now would ship a stale build; `owed` reports them and
@@ -745,8 +750,9 @@ def is_documentation_path(path: str) -> bool:
 
 
 def is_no_artifact_path(path: str) -> bool:
-    """Documentation, or a tree no shipped artifact is built from."""
-    return is_documentation_path(path) or path.startswith(NO_ARTIFACT_TREES)
+    """Documentation, or a path no shipped artifact is built from."""
+    return (is_documentation_path(path) or path in NO_ARTIFACT_FILES
+            or path.startswith(NO_ARTIFACT_TREES))
 
 
 def _diff_entries(repository: Path, base: str, commit: str) -> list[tuple[str, str, str, str]]:
