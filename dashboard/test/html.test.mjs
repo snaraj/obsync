@@ -9,7 +9,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { checkPublicAsset } from '../../plugin/test/public-asset.mjs';
 
 const DIR = new URL('../', import.meta.url);
 const read = (name) => readFileSync(new URL(name, DIR), 'utf8');
@@ -26,7 +27,7 @@ const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
 function tags(html) {
   const out = [];
   for (const match of html.matchAll(TAG)) {
-    out.push({ name: match[1].toLowerCase(), attrs: match[2], raw: match[0] });
+    out.push({ name: match[1].toLowerCase(), attrs: match[2], raw: match[0], end: match.index + match[0].length });
   }
   return out;
 }
@@ -85,6 +86,20 @@ function controlsWithoutLabel(html) {
     else if (!labelled.has(id)) problems.push(`control without label: ${t.raw}`);
   }
   return problems;
+}
+
+// This dashboard names buttons, links and labels with direct text. Require
+// that simple convention, including in templates, without guessing at the
+// computed accessibility tree of arbitrary markup.
+function navigationProblems(html) {
+  const issues = [];
+  for (const { name, attrs, raw, end } of tags(html)) {
+    if (/\stabindex\s*=\s*["']?\s*\+?0*[1-9]/i.test(attrs)) issues.push(`positive tabindex: ${raw}`);
+    if (!['a', 'button', 'label'].includes(name)) continue;
+    const text = html.slice(end, html.indexOf('<', end)).replace(/&(?:nbsp|#160|#xa0);/gi, '');
+    if (!text.trim() || /\saria-hidden\s*=\s*["']?true/i.test(attrs)) issues.push(`missing name: ${raw}`);
+  }
+  return issues;
 }
 
 // index.html may reference exactly the two files the server serves beside it.
@@ -165,6 +180,26 @@ test('index.html: every form control has a label', () => {
   // The page really does have controls, so the check above had work to do.
   const controls = tags(HTML).filter((t) => ['input', 'select', 'textarea'].includes(t.name));
   assert.equal(controls.length, 1);
+});
+
+test('links, buttons and labels have names and navigation follows document order', () => {
+  assert.deepEqual(navigationProblems(HTML), []);
+  for (const tag of ['button', 'label', 'a']) {
+    for (const empty of ['<!-- name -->', '&nbsp;', '&#160;', '&#xA0;']) {
+      assert.equal(navigationProblems(`<${tag}>${empty}</${tag}>`).length, 1);
+    }
+    assert.equal(navigationProblems(`<${tag} aria-hidden="true">Text</${tag}>`).length, 1);
+  }
+  for (const value of ['1', "'+2'", '"03"']) {
+    assert.equal(navigationProblems(`<div tabindex=${value}>`).length, 1);
+  }
+  assert.deepEqual(navigationProblems('<a tabindex="0">Next</a><button tabindex="-1">Back</button>'), []);
+});
+
+test('scan all shipped dashboard scripts for credential literals', () => {
+  const scripts = readdirSync(DIR).filter((file) => file.endsWith('.js'));
+  assert.ok(scripts.includes('app.js') && scripts.includes('lib.js'));
+  for (const file of scripts) checkPublicAsset(file, read(file));
 });
 
 test('index.html: exactly the three asset paths the server serves', () => {
@@ -501,7 +536,7 @@ test('the tag scanner survives quoted angle brackets and entities', () => {
   assert.equal(attr(scanned[0].attrs, 'title'), 'a > b');
 });
 
-test('button and input borders reach 3:1 against the page in both schemes', () => {
+test('text reaches 4.5:1 and controls reach 3:1 in both schemes', () => {
   const css = read('app.css');
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -516,7 +551,11 @@ test('button and input borders reach 3:1 against the page in both schemes', () =
   assert.ok(dark > 0);
   for (const scheme of [css.slice(0, dark), css.slice(dark)]) {
     const token = (name) => scheme.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))[1];
+    assert.ok(ratio(token('warn'), token('warn-bg')) >= 4.5, '--warn on --warn-bg');
     for (const ground of ['bg', 'surface']) {
+      for (const ink of ['ink', 'ink-2', 'accent', 'danger', 'ok', 'warn']) {
+        assert.ok(ratio(token(ink), token(ground)) >= 4.5, `--${ink} on --${ground}`);
+      }
       assert.ok(ratio(token('control'), token(ground)) >= 3, `--control on --${ground}`);
     }
   }
