@@ -1,7 +1,5 @@
 > Questa traduzione segue [l'originale in inglese](../../README.md). Il testo inglese è quello canonico; comandi, opzioni, URL e segnaposto restano invariati.
 
-<img src="../../brand/obsync-icon-256.png" alt="icona obsync: due anelli intrecciati" width="96" height="96">
-
 # Self Hosted Private Sync
 
 Sincronizzazione in tempo reale, ospitata da te e cifrata end-to-end, per
@@ -13,76 +11,52 @@ nessun account altrove.
 
 **Qualcosa non funziona? → [Risoluzione dei problemi](https://snaraj.github.io/obsync/troubleshooting/)**
 
-## Trova quello che ti serve
-
-Ogni pagina è anche sul [sito della documentazione](https://snaraj.github.io/obsync/).
-Le pagine collegate sono in inglese.
-
-### Usare obsync
-
-| Voglio… | Vai a |
-| --- | --- |
-| Scegliere come i miei dispositivi raggiungono il mio server | [Scegli la tua configurazione](../setup.md) |
-| Configurare tutto sulla mia rete di casa, con ogni schermata del telefono | [Stessa rete, passo per passo](../same-network.md) |
-| Installare il plugin | [Installare il plugin](../community-plugin.md) |
-| Configurare il mio primo dispositivo | [Avvio rapido](../quickstart.md) |
-| Abbinare un telefono o un altro computer | [Abbina il telefono](../quickstart.md#pair-your-phone) |
-| Sapere che cosa significano l'icona di stato e i comandi | [Uso quotidiano](../daily-use.md) e [Leggere la barra di stato](../troubleshooting.md#reading-the-status-bar) |
-| Recuperare una versione precedente di una nota | [Ripristinare una versione conservata](../daily-use.md#restore-a-retained-version) |
-| Sapere che cosa fa un'impostazione | [Impostazioni](../settings.md) |
-| Gestire una copia di conflitto | [Conflitti](../conflicts.md) |
-| Risolvere un problema | [Risoluzione dei problemi](../troubleshooting.md) |
-| Rientrare dopo aver perso un dispositivo | [Recupero](../recovery.md) |
-| Spostare il mio vault su un altro server | [Spostare questo vault su un altro server](../recovery.md#moving-this-vault-to-a-different-server) |
-
-### Gestire un server
-
-| Voglio… | Vai a |
-| --- | --- |
-| Avviare il mio server con Docker o Compose | [Avviare il server](../server.md) |
-| Metterlo dietro il mio proxy (Caddy, nginx, Traefik, HAProxy) | [Hai già un terminatore TLS](../server.md#already-have-a-tls-terminator-docker) |
-| Avviarlo senza container, con systemd | [Il binario statico](../server.md#without-a-container-the-static-binary) |
-| Avviare il mio server su Kubernetes | [Kubernetes](../kubernetes.md) e il [riferimento del chart](../../chart/README.md) |
-| Raggiungere il mio server fuori casa, con la mia VPN o il mio proxy | [Raggiungerlo da fuori della tua LAN](../server.md#reaching-it-from-outside-your-lan) |
-| Usare Cloudflare (facoltativo) | [Cloudflare](cloudflare.md) |
-| Fidarmi del certificato del mio server su ogni dispositivo | [Fidarsi dell'autorità di certificazione](../server.md#trust-the-certificate-authority-once-per-device) |
-| Sapere quanta memoria e quanto disco gli servono | [Quanta memoria serve](../server.md#how-much-memory-it-needs) e [Archiviazione](../storage.md) |
-| Fare il backup del mio server | [Fare il backup dei due volumi](../server.md#back-up-the-two-volumes) |
-| Aggiornare il mio server | [Aggiornare per digest](../server.md#upgrade-by-digest) |
-| Vedere i miei dispositivi e revocarne uno | [La dashboard](../dashboard.md) |
-| Azzerare il mio server e ricominciare | [Svuotare un server](../purge.md) |
-| Vedere che cosa è cambiato in ogni versione | [`CHANGELOG.md`](../../CHANGELOG.md) |
-
-### Fiducia e privacy
-
-| Voglio… | Vai a |
-| --- | --- |
-| Sapere a che cosa accede questo plugin sul mio dispositivo e sulla mia rete | [A che cosa accede questo plugin](#a-che-cosa-accede-questo-plugin) |
-| Capire che cosa è cifrato e che cosa può vedere il server | [Modello delle minacce](../threat-model.md) e [il modello delle minacce della dashboard](../security/dashboard.md) |
-| Segnalare un problema di sicurezza | [`SECURITY.md`](../../SECURITY.md) |
-
-### Dentro il progetto
-
-Per chi contribuisce e chi revisiona: [`CONTRIBUTING.md`](../../CONTRIBUTING.md),
-[architettura](../architecture.md), [protocollo](../protocol.md),
-[benchmark](../benchmarks.md),
-[sessioni di validazione sui dispositivi](../validation-runs/) e
-[tutte le pagine](../README.md).
+- [Stessa rete, passo per passo](../same-network.md)
+- [Avvio rapido](../quickstart.md)
 
 ## Installare
-
-![Le impostazioni del plugin si aprono con Get started: la riga Setup guide e il suo pulsante Open the guide, sopra il campo Server URL](../assets/settings-get-started.png)
 
 Installa il plugin da **Impostazioni → Plugin di terze parti → Sfoglia**.
 Cerca **Self Hosted Private Sync** (id del plugin `obsync-private-sync`).
 Serve Obsidian 1.13.0 o successivo. Le sue impostazioni si aprono con la guida
 alla configurazione, a un clic di distanza.
 
-> [!IMPORTANT]
 > - Sincronizza con un server che gestisci **tu**: nessun servizio ospitato, nessun account altrove.
-> - Fai prima un backup del tuo vault; tieni la frase di recupero di 24 parole fuori dal dispositivo che l'ha generata.
+> - Prima fai un backup del vault. Conserva fuori da questo dispositivo la copia di recupero completa, con il marcatore di formato `obsync-recovery-v2` e tutte le 24 parole.
 > - Non usarlo mai accanto a un'altra sincronizzazione (Obsidian Sync, una cartella cloud, un altro plugin) sullo stesso vault.
 > - Software giovane: leggi la voce del [`CHANGELOG.md`](../../CHANGELOG.md) per la tua versione, aggiorna ogni dispositivo e sappi che cosa ha coperto ogni [sessione di validazione](../validation-runs/).
+
+![Le impostazioni del plugin si aprono con Get started: la riga Setup guide e il suo pulsante Open the guide, sopra il campo Server URL](../assets/settings-get-started.png)
+
+## Trova quello che ti serve
+
+Ogni pagina è anche sul [sito della documentazione](https://snaraj.github.io/obsync/).
+Le pagine collegate sono in inglese.
+
+**Usare obsync**
+
+[Scegli la tua configurazione](../setup.md) · [Uso quotidiano](../daily-use.md) · [Conflitti](../conflicts.md) · [Recupero](../recovery.md)
+
+**Gestire un server**
+
+[Avviare il server](../server.md) · [Kubernetes](../kubernetes.md) · [La dashboard](../dashboard.md)
+
+**Fiducia e privacy**
+
+[Modello delle minacce](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[tutte le pagine](../README.md)
+
+## A che cosa accede questo plugin
+
+- **Il tuo server, e nient'altro.** Ogni richiesta va all'indirizzo **Server URL** che digiti; niente telemetria, nessuna terza parte.
+- **Un account su quel server**, creato dal token di configurazione; il tuo account Obsidian non c'entra nulla.
+- **Le GitHub Releases, tramite Obsidian**, per installazione e aggiornamento; Obsidian ignora gli asset di release in più.
+- **L'elenco dei file del tuo vault**, per decidere che cosa sincronizzare; le cartelle nascoste (`.obsidian`, `.git`) e quelle che sono collegamenti simbolici vengono saltate.
+- **Gli appunti, solo in scrittura**, da **Copy code** e **Copy link** in **Pair a new device**; mai letti.
+- **Il tuo browser, quando chiedi la guida alla configurazione.** Lì si apre la guida del progetto; il plugin in sé non invia nulla.
+
+Che cosa il server può vedere e che cosa no: [`SECURITY.md`](../../SECURITY.md) e il [modello delle minacce](../threat-model.md).
 
 ## Iniziare a sincronizzare
 
@@ -138,17 +112,6 @@ il primo dispositivo, poi abbina gli altri.
 
 Hai già HTTPS davanti, con un proxy o un tunnel di cui ti fidi? Avvia invece
 il [server da solo](../server.md#already-have-a-tls-terminator-docker).
-
-## A che cosa accede questo plugin
-
-- **Il tuo server, e nient'altro.** Ogni richiesta va all'indirizzo **Server URL** che digiti; niente telemetria, nessuna terza parte.
-- **Un account su quel server**, creato dal token di configurazione; il tuo account Obsidian non c'entra nulla.
-- **Le GitHub Releases, tramite Obsidian**, per installazione e aggiornamento; Obsidian ignora gli asset di release in più.
-- **L'elenco dei file del tuo vault**, per decidere che cosa sincronizzare; le cartelle nascoste (`.obsidian`, `.git`) e quelle che sono collegamenti simbolici vengono saltate.
-- **Gli appunti, solo in scrittura**, da **Copy code** e **Copy link** in **Pair a new device**; mai letti.
-- **Il tuo browser, quando chiedi la guida alla configurazione.** Lì si apre la guida del progetto; il plugin in sé non invia nulla.
-
-Che cosa il server può vedere e che cosa no: [`SECURITY.md`](../../SECURITY.md) e il [modello delle minacce](../threat-model.md).
 
 ## Versioni
 

@@ -1,7 +1,5 @@
 > To tłumaczenie podąża za [angielskim oryginałem](../../README.md). Tekst angielski jest wersją kanoniczną; polecenia, flagi, adresy URL i symbole zastępcze pozostają bez zmian.
 
-<img src="../../brand/obsync-icon-256.png" alt="ikona obsync: dwa splecione pierścienie" width="96" height="96">
-
 # Self Hosted Private Sync
 
 Samodzielnie hostowana, szyfrowana od końca do końca synchronizacja na żywo
@@ -13,76 +11,52 @@ telefonie. Bez abonamentu i bez konta gdziekolwiek indziej.
 
 **Coś nie działa? → [Rozwiązywanie problemów](https://snaraj.github.io/obsync/troubleshooting/)**
 
-## Znajdź to, czego potrzebujesz
-
-Każda strona jest też w [serwisie dokumentacji](https://snaraj.github.io/obsync/).
-Strony, do których prowadzą linki, są po angielsku.
-
-### Korzystanie z obsync
-
-| Chcę… | Przejdź do |
-| --- | --- |
-| Wybrać, jak moje urządzenia łączą się z moim serwerem | [Wybierz konfigurację](../setup.md) |
-| Skonfigurować wszystko w sieci domowej, z każdym ekranem telefonu | [Ta sama sieć, krok po kroku](../same-network.md) |
-| Zainstalować wtyczkę | [Instalacja wtyczki](../community-plugin.md) |
-| Skonfigurować pierwsze urządzenie | [Szybki start](../quickstart.md) |
-| Sparować telefon lub inny komputer | [Sparuj telefon](../quickstart.md#pair-your-phone) |
-| Wiedzieć, co oznaczają ikona stanu i polecenia | [Codzienne użytkowanie](../daily-use.md) i [Jak czytać pasek stanu](../troubleshooting.md#reading-the-status-bar) |
-| Odzyskać starszą wersję notatki | [Przywracanie zachowanej wersji](../daily-use.md#restore-a-retained-version) |
-| Wiedzieć, co robi dane ustawienie | [Ustawienia](../settings.md) |
-| Poradzić sobie z kopią konfliktu | [Konflikty](../conflicts.md) |
-| Naprawić problem | [Rozwiązywanie problemów](../troubleshooting.md) |
-| Wrócić do sejfu po utracie urządzenia | [Odzyskiwanie](../recovery.md) |
-| Przenieść sejf na inny serwer | [Przenoszenie tego sejfu na inny serwer](../recovery.md#moving-this-vault-to-a-different-server) |
-
-### Prowadzenie serwera
-
-| Chcę… | Przejdź do |
-| --- | --- |
-| Uruchomić serwer przez Dockera lub Compose | [Uruchamianie serwera](../server.md) |
-| Postawić go za własnym proxy (Caddy, nginx, Traefik, HAProxy) | [Masz już terminator TLS](../server.md#already-have-a-tls-terminator-docker) |
-| Uruchomić go bez kontenera, pod systemd | [Statyczna binarka](../server.md#without-a-container-the-static-binary) |
-| Uruchomić serwer na Kubernetesie | [Kubernetes](../kubernetes.md) i [dokumentacja chartu](../../chart/README.md) |
-| Łączyć się z serwerem poza domem, przez własny VPN lub proxy | [Dostęp spoza sieci LAN](../server.md#reaching-it-from-outside-your-lan) |
-| Użyć Cloudflare (opcjonalnie) | [Cloudflare](cloudflare.md) |
-| Zaufać certyfikatowi serwera na każdym urządzeniu | [Zaufaj urzędowi certyfikacji](../server.md#trust-the-certificate-authority-once-per-device) |
-| Wiedzieć, ile pamięci i miejsca na dysku potrzebuje | [Ile pamięci potrzebuje](../server.md#how-much-memory-it-needs) i [Przechowywanie danych](../storage.md) |
-| Zrobić kopię zapasową serwera | [Kopia zapasowa dwóch wolumenów](../server.md#back-up-the-two-volumes) |
-| Zaktualizować serwer | [Aktualizacja przez digest](../server.md#upgrade-by-digest) |
-| Zobaczyć swoje urządzenia i unieważnić jedno z nich | [Panel](../dashboard.md) |
-| Wyczyścić serwer i zacząć od nowa | [Czyszczenie serwera](../purge.md) |
-| Zobaczyć, co zmieniło się w każdej wersji | [`CHANGELOG.md`](../../CHANGELOG.md) |
-
-### Zaufanie i prywatność
-
-| Chcę… | Przejdź do |
-| --- | --- |
-| Wiedzieć, do czego ta wtyczka ma dostęp na moim urządzeniu i w mojej sieci | [Do czego ta wtyczka ma dostęp](#do-czego-ta-wtyczka-ma-dostęp) |
-| Zrozumieć, co jest szyfrowane i co widzi serwer | [Model zagrożeń](../threat-model.md) i [model zagrożeń panelu](../security/dashboard.md) |
-| Zgłosić problem z bezpieczeństwem | [`SECURITY.md`](../../SECURITY.md) |
-
-### Wnętrze projektu
-
-Dla współtwórców i recenzentów: [`CONTRIBUTING.md`](../../CONTRIBUTING.md),
-[architektura](../architecture.md), [protokół](../protocol.md),
-[benchmarki](../benchmarks.md),
-[przebiegi walidacyjne na urządzeniach](../validation-runs/) i
-[wszystkie strony](../README.md).
+- [Ta sama sieć, krok po kroku](../same-network.md)
+- [Szybki start](../quickstart.md)
 
 ## Instalacja
-
-![Ustawienia wtyczki otwierają się sekcją Get started: wiersz Setup guide z przyciskiem Open the guide, nad polem Server URL](../assets/settings-get-started.png)
 
 Zainstaluj wtyczkę przez **Ustawienia → Wtyczki społeczności → Przeglądaj**.
 Wyszukaj **Self Hosted Private Sync** (identyfikator wtyczki
 `obsync-private-sync`). Wymaga Obsidiana 1.13.0 lub nowszego. Jej ustawienia
 otwierają się przewodnikiem konfiguracji, jedno kliknięcie dalej.
 
-> [!IMPORTANT]
 > - Synchronizuje się z serwerem, który prowadzisz **Ty**: bez usługi hostowanej, bez konta gdziekolwiek indziej.
-> - Najpierw zrób kopię zapasową sejfu; 24-wyrazową frazę odzyskiwania trzymaj poza urządzeniem, które ją wygenerowało.
+> - Najpierw utwórz kopię zapasową sejfu. Poza tym urządzeniem zachowaj pełną kopię do odzyskiwania danych, w tym oznaczenie formatu `obsync-recovery-v2` i wszystkie 24 słowa.
 > - Nigdy nie używaj jej obok innej synchronizacji (Obsidian Sync, folder w chmurze, inna wtyczka) na jednym sejfie.
 > - Młode oprogramowanie: przeczytaj wpis [`CHANGELOG.md`](../../CHANGELOG.md) dotyczący Twojej wersji, zaktualizuj każde urządzenie i wiedz, co objął każdy [przebieg walidacyjny](../validation-runs/).
+
+![Ustawienia wtyczki otwierają się sekcją Get started: wiersz Setup guide z przyciskiem Open the guide, nad polem Server URL](../assets/settings-get-started.png)
+
+## Znajdź to, czego potrzebujesz
+
+Każda strona jest też w [serwisie dokumentacji](https://snaraj.github.io/obsync/).
+Strony, do których prowadzą linki, są po angielsku.
+
+**Korzystanie z obsync**
+
+[Wybierz konfigurację](../setup.md) · [Codzienne użytkowanie](../daily-use.md) · [Konflikty](../conflicts.md) · [Odzyskiwanie](../recovery.md)
+
+**Prowadzenie serwera**
+
+[Uruchamianie serwera](../server.md) · [Kubernetes](../kubernetes.md) · [Panel](../dashboard.md)
+
+**Zaufanie i prywatność**
+
+[Model zagrożeń](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[wszystkie strony](../README.md)
+
+## Do czego ta wtyczka ma dostęp
+
+- **Twój serwer i nic więcej.** Każde żądanie trafia pod **Server URL**, który wpisujesz; żadnej telemetrii, żadnego podmiotu trzeciego.
+- **Konto na tym serwerze**, zakładane z tokenu konfiguracji; Twoje konto Obsidiana nie odgrywa tu żadnej roli.
+- **Wydania GitHub, przez Obsidiana**, do instalacji i aktualizacji; dodatkowe zasoby wydania Obsidian ignoruje.
+- **Lista plików Twojego sejfu**, aby zdecydować, co synchronizować; pomija foldery ukryte (`.obsidian`, `.git`) i te będące dowiązaniami symbolicznymi.
+- **Schowek, wyłącznie do zapisu**, przez **Copy code** i **Copy link** w **Pair a new device**; nigdy nie jest odczytywany.
+- **Twoja przeglądarka, gdy poprosisz o przewodnik konfiguracji.** Otwiera się w niej przewodnik projektu; sama wtyczka niczego nie wysyła.
+
+Co serwer może, a czego nie może zobaczyć: [`SECURITY.md`](../../SECURITY.md) i [model zagrożeń](../threat-model.md).
 
 ## Zacznij synchronizować
 
@@ -138,17 +112,6 @@ skonfiguruj pierwsze urządzenie, a następnie sparuj pozostałe.
 
 Masz już HTTPS przed serwerem, z proxy albo z tunelu, któremu ufasz? Uruchom
 zamiast tego [goły serwer](../server.md#already-have-a-tls-terminator-docker).
-
-## Do czego ta wtyczka ma dostęp
-
-- **Twój serwer i nic więcej.** Każde żądanie trafia pod **Server URL**, który wpisujesz; żadnej telemetrii, żadnego podmiotu trzeciego.
-- **Konto na tym serwerze**, zakładane z tokenu konfiguracji; Twoje konto Obsidiana nie odgrywa tu żadnej roli.
-- **Wydania GitHub, przez Obsidiana**, do instalacji i aktualizacji; dodatkowe zasoby wydania Obsidian ignoruje.
-- **Lista plików Twojego sejfu**, aby zdecydować, co synchronizować; pomija foldery ukryte (`.obsidian`, `.git`) i te będące dowiązaniami symbolicznymi.
-- **Schowek, wyłącznie do zapisu**, przez **Copy code** i **Copy link** w **Pair a new device**; nigdy nie jest odczytywany.
-- **Twoja przeglądarka, gdy poprosisz o przewodnik konfiguracji.** Otwiera się w niej przewodnik projektu; sama wtyczka niczego nie wysyła.
-
-Co serwer może, a czego nie może zobaczyć: [`SECURITY.md`](../../SECURITY.md) i [model zagrożeń](../threat-model.md).
 
 ## Wersje
 
