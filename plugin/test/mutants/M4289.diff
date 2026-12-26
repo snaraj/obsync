@@ -1,0 +1,12 @@
+# M4289: the edit before a deletion is not asked for with the page
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1037,7 +1037,7 @@
+     const change = changes[i] as ChangeRecord;
+     const end = ends.get(change.version_id) ?? change;
+     ends.set(change.version_id, end);
+-    if (!change.deleted) for (const parent of change.parents) if (!ends.has(parent)) ends.set(parent, end);
++    for (const parent of change.parents) if (!ends.has(parent)) ends.set(parent, end);
+   }
+   return [...new Set(changes.map((change) => ends.get(change.version_id) as ChangeRecord))];
+ }

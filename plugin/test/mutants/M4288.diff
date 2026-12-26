@@ -1,0 +1,12 @@
+# M4288: a page's chunks are asked for in feed order, passed versions included
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1039,7 +1039,7 @@
+     ends.set(change.version_id, end);
+     if (!change.deleted) for (const parent of change.parents) if (!ends.has(parent)) ends.set(parent, end);
+   }
+-  return [...new Set(changes.map((change) => ends.get(change.version_id) as ChangeRecord))];
++  return [...changes];
+ }
+ 
+ /** Assemble a whole file in memory. Only used for merge inputs, which are single-chunk. */

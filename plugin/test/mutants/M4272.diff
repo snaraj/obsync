@@ -1,0 +1,12 @@
+# M4272: a run takes versions that are not ordinary edits
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -989,7 +989,7 @@
+         if (!entry.deleted && entry.device_id !== context.deviceId && entry.heads.length > 0 && !entry.heads.includes(entry.version_id)) continue;
+         break;
+       }
+-      if (!(await this.ordinary(entry, path))) break;
++      await this.ordinary(entry, path);
+       run.push(entry);
+       last = entry.version_id;
+     }

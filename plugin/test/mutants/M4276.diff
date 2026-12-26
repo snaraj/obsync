@@ -1,0 +1,12 @@
+# M4276: a run takes a deletion
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1021,7 +1021,7 @@
+       !admit(context.state.data.policy, context.state.localBytes(), change.bytes).ok) return false;
+     // A manifest that does not open is refused in its own turn, which says why.
+     const entry = await decodeRecordManifest(context, change).catch(() => null);
+-    return entry?.v === 1 && !entry.deleted && entry.path === path && entry.answer !== true && entry.migration_origin === undefined;
++    return entry?.v === 1 && entry.path === path && entry.answer !== true && entry.migration_origin === undefined;
+   }
+ }
+ 
