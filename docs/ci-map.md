@@ -50,7 +50,8 @@ emptying the configuration cannot also drop the context that names the socket.
 | `container` | `scripts/ci/image-handoff.sh save`, `upload-artifact` (kept one day) | The image every check above proved is the one handed on: its ID is this job's output and travels apart from the tarball, so a consumer refuses any other image before using it. |
 | `changes` | `release_contract.py docs-only` over the event's range | Whether every changed path is documentation (root `AGENTS.md`, `README.md`, `.gitignore`, Markdown under `docs/`). Only then are `image-arm64`, `arch`, `proxy`, `compose` and `helm` skipped; a manual run never is. |
 | `image-arm64` | `docker build` on `ubuntu-24.04-arm`, `image-handoff.sh save` | The arm64 image built once, natively, with clippy, the Rust suite and the plugin suite inside it on arm64, for every arm64 job below. |
-| `custody`, `arch`, `proxy`, `compose`, `helm` | call this commit's `desktop-matrix.yml`, `arch-matrix.yml`, `proxy-matrix.yml`, `compose-e2e.yml`, `helm-e2e.yml` with the image IDs | Each workflow's jobs run on every PR and main push against the images above. Every leaf is in the main-run inventory the publisher authorizes against; skipped, cancelled or failed leaves block the aggregate and publication. |
+| `desktop-plugin` | call this commit's `desktop-plugin.yml` | The Windows and macOS plugin tests can start before the server image is ready. |
+| `custody`, `arch`, `proxy`, `compose`, `helm` | call this commit's `desktop-native.yml`, `arch-matrix.yml`, `proxy-matrix.yml`, `compose-e2e.yml`, `helm-e2e.yml` with the image IDs | Each workflow's jobs run on every PR and main push against the images above. Every leaf is in the main-run inventory the publisher authorizes against; skipped, cancelled or failed leaves block the aggregate and publication. |
 | `gate` | asserts each job's result | One aggregate required context that names every job above, so a job renamed, conditioned out, or removed turns the gate red instead of leaving a required check that never reports. `skipped` is accepted for the five image-exercising jobs alone, and only when `changes` found the range documentation-only. |
 
 ### What the chart pins prove
@@ -308,14 +309,19 @@ wrong — the three peer labels, the upstream Service, and the body ceiling. An
 | `k3d` | `install-tools.sh`, `install-k3d.sh`, `docker build`, then `scripts/ci/k3d-e2e.sh` | The chart on k3s as k3s ships: local-path volumes, which the server REFUSES as provisioned (`reason=writable_by_others`) until the documented administrator step (chown to 65532, `0700`, on the node) is taken; k3s's own Traefik as the ingress, its labels read off the running Deployment into the peer values; the sync flow through it; the NetworkPolicy enforced by k3s's controller (`np-probe.sh`); a replacement pod on the same volumes |
 | `kind-ipv6` | `helm-e2e.sh` with `OBSYNC_E2E_IP_FAMILY=ipv6` | The whole Kubernetes guide on an IPv6-only cluster, where a server listening on the IPv4 wildcard alone never answers its startup probe; the chart's `[::]` listener is what this leg holds, and the terminator runs with the IPv6 `listen` line the page tells an IPv6 cluster to uncomment, answering through its Service's IPv6 address |
 
-## `desktop-matrix.yml` — required through PR gate, weekly and manual dispatch
+## Desktop checks in the PR gate and weekly or manual runs
 
-The same-commit reusable call runs on every PR and main push. There is no
-separate path-filtered PR run. Its eight leaf jobs appear under `custody /`
-in the caller's run. The aggregate requires the call to succeed, and the
-publisher independently requires all eight exact leaf names and successful
-results in the main run's inventory. The branch's required context remains
-`gate`; this change does not alter repository settings.
+The PR gate calls `desktop-plugin.yml` and `desktop-native.yml` at the same
+commit. The plugin suites use the checkout and Node. Only the native
+workflow waits for the gate's image. Both calls are mandatory, including
+on documentation changes. Each of the eight desktop checks keeps its
+`custody /` prefix in the PR gate. The publisher verifies all eight names
+and results on an artifact release.
+
+For a weekly or manual run, `desktop-matrix.yml` calls the same two workflows.
+The native workflow builds the image locally on those runs. A reusable
+call to `desktop-matrix.yml` still passes its caller's image ID to the native
+workflow.
 
 | Job | Command | What it proves |
 | --- | --- | --- |

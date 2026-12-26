@@ -19,16 +19,17 @@ system; it is not a device run, and only a record below is
 
 | Client | Recorded on a device | Proven in CI |
 | --- | --- | --- |
-| macOS | The runs below that name it; most recently [2026-10-08](2026-10-08-character-merge-117.md), two instances typing at one place on the 1.1.7 candidate | `desktop-matrix.yml`, `obsidian-macos`: the official Obsidian app, two instances, through setup, pairing, notes both ways, a rename and folders, against the server behind Caddy; `plugin-tests` on macOS |
+| macOS | The runs below that name it; most recently [2026-10-08](2026-10-08-character-merge-117.md), two instances typing at one place on the 1.1.7 candidate | `desktop-native.yml`, `obsidian-macos`: the official Obsidian app, two instances, through setup, pairing, notes both ways, a rename and folders, against the server behind Caddy; `plugin-tests` on macOS |
 | iPhone | The runs below that name it; most recently [2026-11-02](2026-11-02-phone-1.1.12.md), the published 1.1.11 and 1.1.12: a phone the encryption upgrade removed pairs again on 1.1.12 and reaches the desktop's files | Nothing: no CI job runs a phone |
 | iPad | Not yet recorded | Nothing |
-| Windows | [2026-09-27](2026-09-27-windows-11-vm.md): Windows 11 on ARM64 in a virtual machine, the 1.1.4 build; most recently [2026-09-30](2026-09-30-train-1.1.5.md), a 1.1.5 train build | `desktop-matrix.yml`, `obsidian-windows`: the same journeys, plus a case-only rename, the trash and a file another program holds open on NTFS; `plugin-tests` on Windows |
-| Linux | Not yet recorded | `desktop-matrix.yml`, `obsidian-linux`: the protected-keyring journey uses the official AppImage and trust scoped to each instance's NSS store; a third instance without CA trust refuses. Without a protected keyring, the separate leg requires visible refusal before credential writes or enrollment |
+| Windows | [2026-09-27](2026-09-27-windows-11-vm.md): Windows 11 on ARM64 in a virtual machine, the 1.1.4 build; most recently [2026-09-30](2026-09-30-train-1.1.5.md), a 1.1.5 train build | `desktop-native.yml`, `obsidian-windows`: the same journeys, plus a case-only rename, the trash and a file another program holds open on NTFS; `plugin-tests` on Windows |
+| Linux | Not yet recorded | `desktop-native.yml`, `obsidian-linux`: the protected-keyring journey uses the official AppImage and trust scoped to each instance's NSS store; a third instance without CA trust refuses. Without a protected keyring, the separate leg requires visible refusal before credential writes or enrollment |
 | Android | [2026-09-27](2026-09-27-android-emulator.md): an Android 15 emulator, not a physical phone, the 1.1.4 build; most recently [2026-10-08](2026-10-08-character-merge-117.md), the same emulator typing at one place with a desktop on the 1.1.7 candidate | Nothing: no CI job runs a phone |
 
-`desktop-matrix.yml` runs on every PR and main push through the required
-aggregate gate, and separately nightly or by manual dispatch. A failed,
-cancelled or skipped leaf blocks the gate and publication.
+The required gate calls `desktop-native.yml` and `desktop-plugin.yml` on
+every PR and main push. A failed, cancelled or skipped desktop check
+blocks the gate and publication. The same suites also run weekly and
+by manual dispatch through `desktop-matrix.yml`.
 
 ## The runs
 
