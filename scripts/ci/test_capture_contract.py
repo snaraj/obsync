@@ -128,6 +128,7 @@ named assertion failure. Standard library only (requirement 5).
 
 from __future__ import annotations
 
+import functools
 import re
 import struct
 import unittest
@@ -599,6 +600,13 @@ def png_refusals(name: str, blob: bytes | None) -> list[str]:
     return _image(name, chunks)
 
 
+# The verdict on one capture depends on its name and bytes alone, and nearly
+# every case below changes a document or ONE capture. So `refusals` judges each
+# distinct capture once and reuses the answer, instead of inflating all five
+# committed screenshots again for every mutation of a sentence.
+_judged = functools.lru_cache(maxsize=32)(png_refusals)
+
+
 def refusals(readme: str, convention: str, files: Mapping[str, bytes]) -> list[str]:
     """Every way the capture set goes wrong. Empty means the set is intact."""
     found = section_refusals(readme)
@@ -614,7 +622,7 @@ def refusals(readme: str, convention: str, files: Mapping[str, bytes]) -> list[s
         )
     for name in NAMES:
         blob = files.get(name)
-        found.extend(png_refusals(name, blob))
+        found.extend(_judged(name, blob))
         if blob is not None and len(blob) > SIZE_CEILING:
             found.append(
                 f"{name} is {len(blob)} bytes, over the {SIZE_CEILING}-byte ceiling"

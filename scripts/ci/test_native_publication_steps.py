@@ -7,17 +7,23 @@ from readback before publication can count as success.
 """
 
 import base64
+import functools
+import hashlib
 import io
 import json
 import os
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import traceback
 import unittest
 import zipfile
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import miniyaml
@@ -30,141 +36,174 @@ from test_cli_package_contract import cli_bundle
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/release-publisher.yml"
 
-REST_MODEL = r'''#!/usr/bin/env python3
-import base64, hashlib, json, os, shutil, sys
-from pathlib import Path
-from urllib.parse import urlsplit, parse_qs
-
-args = sys.argv[1:]
-tool = Path(sys.argv[0]).name
-path = Path(os.environ['MODEL_STATE'])
-state = json.loads(path.read_text())
-scenario = os.environ.get('MODEL_SCENARIO', '')
-actor = {'login': 'github-actions[bot]', 'id': 41898282}
-def done(code=0, output=''):
-    path.write_text(json.dumps(state))
-    sys.stdout.write(output)
-    raise SystemExit(code)
-def argument(flag):
-    return args[args.index(flag) + 1]
-def record(operation):
-    state['calls'].append(operation)
-if tool == 'sleep':
-    done()
-if tool == 'docker':
-    assert args[:2] == ['buildx', 'build'] and args[-1] == '.'
-    prefix = 'type=local,dest='
-    assert argument('--output').startswith(prefix)
-    destination = Path(argument('--output')[len(prefix):])
-    assert destination.parent == Path(os.environ['RUNNER_TEMP'])
-    if argument('--target') == 'server-dist':
-        platform = argument('--platform')
-        assert platform in ('linux/amd64', 'linux/arm64')
-        shutil.copytree(Path(os.environ['SERVER_TREES']) / platform.replace('/', '-'), destination)
-        record('export-server:' + platform); done()
-    assert argument('--target') == 'bundle' and argument('--platform') == 'linux/amd64'
-    destination.mkdir()
-    for member in Path(os.environ['PLUGIN_DIRECTORY']).iterdir():
-        assert member.is_file() and member.name in ('main.js', 'manifest.json', 'styles.css')
-        (destination / member.name).write_bytes(member.read_bytes())
-    record('export-bundle'); done()
-if tool in ('cosign', 'trivy'):
-    assert args[-1] in state['signed_targets']
-    record(tool + ':' + args[-1]); done()
-if tool == 'gh':
-    if args[:2] == ['attestation', 'verify']:
-        member = Path(args[2])
-        record('attestation:' + member.name)
-        path.write_text(json.dumps(state))
-        expected = state['provenance']
-        required = {
-            '--repo': 'snaraj/obsync',
-            '--cert-identity': 'https://github.com/snaraj/obsync/.github/workflows/release-publisher.yml@refs/heads/main',
-            '--cert-oidc-issuer': 'https://token.actions.githubusercontent.com',
-            '--source-ref': 'refs/heads/main',
-            '--source-digest': expected['source_sha'],
-            '--signer-digest': expected['source_sha'],
-            '--predicate-type': 'https://slsa.dev/provenance/v1',
-        }
-        assert all(argument(flag) == value for flag, value in required.items())
-        assert '--deny-self-hosted-runners' in args
-        assert hashlib.sha256(member.read_bytes()).hexdigest() == expected['files'][member.name]
-        if '--bundle' in args:
-            assert Path(argument('--bundle')).read_text() == 'SENTINEL-BUILD-BUNDLE'
-        done(1 if scenario == 'attestation:' + member.name else 0)
-    if args[:2] == ['api', '--method'] and args[2] == 'GET':
-        record('read-api:' + args[-1])
-        done(output=json.dumps(state['api'][args[-1]]))
-    if args[:2] == ['release', 'create']:
-        assert state['release'] is None
-        assert '--draft' in args and '--verify-tag' in args
-        record('create')
-        state['release'] = dict(id=42, author=actor, tag_name=args[2], name=argument('--title'),
-                                body=Path(argument('--notes-file')).read_text(), draft=True,
-                                immutable=False, prerelease=False, assets=[])
-        if scenario.startswith('release-id:'):
-            state['release']['id'] = json.loads(scenario.split(':', 1)[1])
-        done(1 if scenario == 'lost-create-response' else 0)
-    if args[:2] == ['release', 'edit']:
-        assert args[2] == os.environ['TAG'] and '--draft=false' in args
-        assert state['release']['draft']
-        assert len(state['release']['assets']) == int(os.environ.get('MODEL_ASSETS', '5'))
-        record('publish')
-        state['release'].update(draft=False, immutable=True)
-        done(1 if scenario == 'lost-publish-response' else 0)
-    raise AssertionError('Unexpected gh operation')
-assert tool == 'curl', 'Unexpected tool'
-url = urlsplit(args[-1])
-if url.netloc == 'ghcr.io':
-    assert url.scheme == 'https'
-    if url.path == '/token':
-        done(output='{"token":"SENTINEL"}')
-    record('alias:' + url.path)
-    done(output='Docker-Content-Digest: ' + state['aliases'][url.path] + '\r\n')
-output = Path(argument('--output'))
-if '--data-binary' in args:
-    record('upload-request')
-    path.write_text(json.dumps(state))
-    assert url.scheme == 'https' and url.netloc == 'uploads.github.com'
-    assert url.path == '/repos/snaraj/obsync/releases/42/assets'
-    name = parse_qs(url.query)['name'][0]
-    assert not any(item['name'] == name for item in state['release']['assets'])
-    assert state['release']['draft'] and not state['release']['immutable']
-    record('upload:' + name)
-    if scenario == 'upload-refused' and name == 'styles.css':
-        output.write_text('{}'); done(22)
-    data = Path(argument('--data-binary')[1:]).read_bytes()
-    content_type = next(value.split(': ', 1)[1] for value in args if value.startswith('Content-Type: '))
-    file_digest = 'sha256:' + hashlib.sha256(data).hexdigest()
-    asset = dict(name=name, uploader=actor, state='uploaded', size=len(data),
-                 digest=file_digest, content_type=content_type,
-                 url='https://api.github.com/model-assets/' + name)
-    if scenario == 'foreign-digest' and name == 'main.js':
-        asset['digest'] = 'sha256:' + 'f' * 64
-    state['release']['assets'].append(asset)
-    state['files'][name] = base64.b64encode(data).decode()
-    output.write_text(json.dumps(asset)); done()
-assert url.scheme == 'https' and url.netloc == 'api.github.com'
-if url.path.startswith('/model-assets/'):
-    name = url.path.rsplit('/', 1)[1]
-    record('download:' + name)
-    data = base64.b64decode(state['files'][name])
-    if (scenario == 'changed-download' and name == 'main.js') or scenario == 'changed:' + name:
-        data += b'changed'
-    output.write_bytes(data); done()
-if url.path == '/repos/snaraj/obsync/releases/tags/' + os.environ['TAG']:
-    record('read-release')
-    release = state['release']
-    # GitHub's by-tag endpoint does not resolve an unpublished draft.
-    present = release is not None and not release['draft']
-    output.write_text(json.dumps(release if present else {}))
-    done(output='200' if present else '404')
-if url.path == '/repos/snaraj/obsync/releases' and url.query == 'per_page=100':
-    record('list-releases')
-    output.write_text(json.dumps([] if state['release'] is None else [state['release']]))
-    done(output='200')
-raise AssertionError('Unexpected REST operation')
+STAND_IN = r'''#!/bin/bash
+# Stands in for gh, curl, sleep, cosign, trivy and docker. It asks `model`, in
+# the test's own process: an audit makes up to 31 of these calls, and a Python
+# started for each would take as long as everything else the audit does.
+# Unanswered, it fails: bash refuses the empty status on the last line.
+printf '%s\0' "$#" "${0##*/}" "$@" >&"${MODEL_FD}"
+read -r status stream length <&"${MODEL_FD}"
+[ "${length}" -eq 0 ] || head -c "${length}" <&"${MODEL_FD}" >&"${stream}"
+exit "${status}"
 '''
+
+
+def model(tool, args, environ):
+    """What one stand-in call does to the state, then its status and output."""
+    path = Path(environ['MODEL_STATE'])
+    state = json.loads(path.read_text())
+    scenario = environ.get('MODEL_SCENARIO', '')
+    actor = {'login': 'github-actions[bot]', 'id': 41898282}
+    def done(code=0, output=''):
+        path.write_text(json.dumps(state))
+        raise Answered(code, output)
+    def argument(flag):
+        return args[args.index(flag) + 1]
+    def record(operation):
+        state['calls'].append(operation)
+    if tool == 'sleep':
+        done()
+    if tool == 'docker':
+        assert args[:2] == ['buildx', 'build'] and args[-1] == '.'
+        prefix = 'type=local,dest='
+        assert argument('--output').startswith(prefix)
+        destination = Path(argument('--output')[len(prefix):])
+        assert destination.parent == Path(environ['RUNNER_TEMP'])
+        if argument('--target') == 'server-dist':
+            platform = argument('--platform')
+            assert platform in ('linux/amd64', 'linux/arm64')
+            shutil.copytree(Path(environ['SERVER_TREES']) / platform.replace('/', '-'), destination)
+            record('export-server:' + platform); done()
+        assert argument('--target') == 'bundle' and argument('--platform') == 'linux/amd64'
+        destination.mkdir()
+        for member in Path(environ['PLUGIN_DIRECTORY']).iterdir():
+            assert member.is_file() and member.name in ('main.js', 'manifest.json', 'styles.css')
+            (destination / member.name).write_bytes(member.read_bytes())
+        record('export-bundle'); done()
+    if tool in ('cosign', 'trivy'):
+        assert args[-1] in state['signed_targets']
+        record(tool + ':' + args[-1]); done()
+    if tool == 'gh':
+        if args[:2] == ['attestation', 'verify']:
+            member = Path(args[2])
+            record('attestation:' + member.name)
+            path.write_text(json.dumps(state))
+            expected = state['provenance']
+            required = {
+                '--repo': 'snaraj/obsync',
+                '--cert-identity': 'https://github.com/snaraj/obsync/.github/workflows/release-publisher.yml@refs/heads/main',
+                '--cert-oidc-issuer': 'https://token.actions.githubusercontent.com',
+                '--source-ref': 'refs/heads/main',
+                '--source-digest': expected['source_sha'],
+                '--signer-digest': expected['source_sha'],
+                '--predicate-type': 'https://slsa.dev/provenance/v1',
+            }
+            assert all(argument(flag) == value for flag, value in required.items())
+            assert '--deny-self-hosted-runners' in args
+            assert hashlib.sha256(member.read_bytes()).hexdigest() == expected['files'][member.name]
+            if '--bundle' in args:
+                assert Path(argument('--bundle')).read_text() == 'SENTINEL-BUILD-BUNDLE'
+            done(1 if scenario == 'attestation:' + member.name else 0)
+        if args[:2] == ['api', '--method'] and args[2] == 'GET':
+            record('read-api:' + args[-1])
+            done(output=json.dumps(state['api'][args[-1]]))
+        if args[:2] == ['release', 'create']:
+            assert state['release'] is None
+            assert '--draft' in args and '--verify-tag' in args
+            record('create')
+            state['release'] = dict(id=42, author=actor, tag_name=args[2], name=argument('--title'),
+                                    body=Path(argument('--notes-file')).read_text(), draft=True,
+                                    immutable=False, prerelease=False, assets=[])
+            if scenario.startswith('release-id:'):
+                state['release']['id'] = json.loads(scenario.split(':', 1)[1])
+            done(1 if scenario == 'lost-create-response' else 0)
+        if args[:2] == ['release', 'edit']:
+            assert args[2] == environ['TAG'] and '--draft=false' in args
+            assert state['release']['draft']
+            assert len(state['release']['assets']) == int(environ.get('MODEL_ASSETS', '5'))
+            record('publish')
+            state['release'].update(draft=False, immutable=True)
+            done(1 if scenario == 'lost-publish-response' else 0)
+        raise AssertionError('Unexpected gh operation')
+    assert tool == 'curl', 'Unexpected tool'
+    url = urlsplit(args[-1])
+    if url.netloc == 'ghcr.io':
+        assert url.scheme == 'https'
+        if url.path == '/token':
+            done(output='{"token":"SENTINEL"}')
+        record('alias:' + url.path)
+        done(output='Docker-Content-Digest: ' + state['aliases'][url.path] + '\r\n')
+    output = Path(argument('--output'))
+    if '--data-binary' in args:
+        record('upload-request')
+        path.write_text(json.dumps(state))
+        assert url.scheme == 'https' and url.netloc == 'uploads.github.com'
+        assert url.path == '/repos/snaraj/obsync/releases/42/assets'
+        name = parse_qs(url.query)['name'][0]
+        assert not any(item['name'] == name for item in state['release']['assets'])
+        assert state['release']['draft'] and not state['release']['immutable']
+        record('upload:' + name)
+        if scenario == 'upload-refused' and name == 'styles.css':
+            output.write_text('{}'); done(22)
+        data = Path(argument('--data-binary')[1:]).read_bytes()
+        content_type = next(value.split(': ', 1)[1] for value in args if value.startswith('Content-Type: '))
+        file_digest = 'sha256:' + hashlib.sha256(data).hexdigest()
+        asset = dict(name=name, uploader=actor, state='uploaded', size=len(data),
+                     digest=file_digest, content_type=content_type,
+                     url='https://api.github.com/model-assets/' + name)
+        if scenario == 'foreign-digest' and name == 'main.js':
+            asset['digest'] = 'sha256:' + 'f' * 64
+        state['release']['assets'].append(asset)
+        state['files'][name] = base64.b64encode(data).decode()
+        output.write_text(json.dumps(asset)); done()
+    assert url.scheme == 'https' and url.netloc == 'api.github.com'
+    if url.path.startswith('/model-assets/'):
+        name = url.path.rsplit('/', 1)[1]
+        record('download:' + name)
+        data = base64.b64decode(state['files'][name])
+        if (scenario == 'changed-download' and name == 'main.js') or scenario == 'changed:' + name:
+            data += b'changed'
+        output.write_bytes(data); done()
+    if url.path == '/repos/snaraj/obsync/releases/tags/' + environ['TAG']:
+        record('read-release')
+        release = state['release']
+        # GitHub's by-tag endpoint does not resolve an unpublished draft.
+        present = release is not None and not release['draft']
+        output.write_text(json.dumps(release if present else {}))
+        done(output='200' if present else '404')
+    if url.path == '/repos/snaraj/obsync/releases' and url.query == 'per_page=100':
+        record('list-releases')
+        output.write_text(json.dumps([] if state['release'] is None else [state['release']]))
+        done(output='200')
+    raise AssertionError('Unexpected REST operation')
+
+
+class Answered(Exception):
+    """How `model` ends a call: the stand-in's exit status and what it prints."""
+
+
+def answer(connection, environ):
+    """Answer one shell's stand-ins until every process holding its end is gone.
+
+    The steps make these calls one at a time, so one socket pair serves a shell.
+    """
+    asked = b''
+    with connection:
+        while received := connection.recv(1 << 16):
+            asked += received
+            count, *fields = asked.split(b'\0')
+            if len(fields) < 2 or len(fields) < int(count) + 2:
+                continue  # the rest of this call is still on its way
+            asked = b''
+            tool, *args = map(os.fsdecode, fields[:-1])
+            try:
+                model(tool, args, environ)
+            except Answered as reply:
+                (status, output), stream = reply.args, 1
+            except Exception:  # a call the model refuses: say so on the shell's stderr
+                status, output, stream = 1, traceback.format_exc(), 2
+            printed = output.encode()
+            connection.sendall(b'%d %d %d\n' % (status, stream, len(printed)) + printed)
 
 
 class NativePublicationSteps(unittest.TestCase):
@@ -176,6 +215,10 @@ class NativePublicationSteps(unittest.TestCase):
         for name in ['bash', 'jq', 'python3', 'sha256sum']:
             if shutil.which(name) is None:
                 raise AssertionError(f'{name} is required for the real publication shell')
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        cls.ledgers = Path(directory.name)
+        cls.source_ledger.cache_clear()
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -186,7 +229,7 @@ class NativePublicationSteps(unittest.TestCase):
             path.mkdir()
         for name in ['gh', 'curl', 'sleep', 'cosign', 'trivy', 'docker']:
             path = bins / name
-            path.write_text(REST_MODEL)
+            path.write_text(STAND_IN)
             path.chmod(0o755)
         self.bins, self.temp, self.files = bins, temp, files
         self.state = self.root / 'state.json'
@@ -244,16 +287,26 @@ class NativePublicationSteps(unittest.TestCase):
         (source / 'CHANGELOG.md').write_text(locks(SERVER_VERSION, ['1.1.3'])['CHANGELOG.md'])
         return source
 
+    def shell(self, command, environ, **options):
+        """Run one real shell, answering its stand-ins from this process."""
+        ours, theirs = socket.socketpair()
+        answering = threading.Thread(target=answer, args=(ours, environ))
+        answering.start()
+        try:
+            return subprocess.run(command, env={**environ, 'MODEL_FD': str(theirs.fileno())},
+                                  pass_fds=[theirs.fileno()], capture_output=True, text=True, timeout=30, **options)
+        finally:
+            theirs.close()  # the last copy, once the shell is gone, so `answer` returns
+            answering.join()
+
     def run_step(self, scenario='', cwd=ROOT):
         step = self.steps['Stage, verify, and publish the exact GitHub release']
-        return subprocess.run(['bash', '--noprofile', '--norc', '-e'], input=step['run'],
-                              cwd=cwd, env={**self.env, 'MODEL_SCENARIO': scenario},
-                              capture_output=True, text=True, timeout=30)
+        return self.shell(['bash', '--noprofile', '--norc', '-e'], {**self.env, 'MODEL_SCENARIO': scenario},
+                          input=step['run'], cwd=cwd)
 
     def run_named(self, name, output, cwd=ROOT):
-        return subprocess.run(['bash', '-e'], input=self.steps[name]['run'], cwd=cwd,
-                              env={**self.env, 'GITHUB_OUTPUT': str(output)},
-                              capture_output=True, text=True, timeout=30)
+        return self.shell(['bash', '-e'], {**self.env, 'GITHUB_OUTPUT': str(output)},
+                          input=self.steps[name]['run'], cwd=cwd)
 
     def test_a_server_release_publishes_and_reads_back_all_seven_assets(self):
         source = self.stage_server()
@@ -336,19 +389,13 @@ class NativePublicationSteps(unittest.TestCase):
 
     def test_exported_bundle_and_files_feed_the_same_publication(self):
         output = self.root / 'export-output'
-        result = subprocess.run(['bash', '-e'],
-                                input=self.steps['Export the plugin bundle from the image build']['run'],
-                                cwd=ROOT, env={**self.env, 'GITHUB_OUTPUT': str(output)},
-                                capture_output=True, text=True, timeout=10)
+        result = self.run_named('Export the plugin bundle from the image build', output)
         self.assertEqual(result.returncode, 0, result.stderr)
         exported = dict(line.split('=', 1) for line in output.read_text().splitlines())
         self.env.update(PLUGIN_PATH=exported['path'], PLUGIN_DIRECTORY=exported['directory'],
                         PLUGIN_DIGEST=exported['digest'])
         output.unlink()
-        result = subprocess.run(['bash', '-e'],
-                                input=self.steps['Build the deterministic release evidence manifest']['run'],
-                                cwd=ROOT, env={**self.env, 'GITHUB_OUTPUT': str(output)},
-                                capture_output=True, text=True, timeout=10)
+        result = self.run_named('Build the deterministic release evidence manifest', output)
         self.assertEqual(result.returncode, 0, result.stderr)
         generated = dict(line.split('=', 1) for line in output.read_text().splitlines())
         self.env['MANIFEST_PATH'] = generated['path']
@@ -420,23 +467,27 @@ class NativePublicationSteps(unittest.TestCase):
         self.assertEqual(len(builds), 1)
         self.assertIn('${{ steps.release.outputs.image_tag }}', builds[0]['with']['tags'])
         output = self.root / 'output'
-        result = subprocess.run(['bash', '-e'], input=self.steps['Read the release locks']['run'],
-                                cwd=ROOT, env={**self.env, 'GITHUB_OUTPUT': str(output)},
-                                capture_output=True, text=True, timeout=10)
+        result = self.run_named('Read the release locks', output)
         self.assertEqual(result.returncode, 0, result.stderr)
         values = dict(line.split('=', 1) for line in output.read_text().splitlines())
         version = (ROOT / 'VERSION').read_text().strip()
         self.assertEqual(values, dict(version=version, tag=version, image_tag='v' + version))
 
-    def prepare_audit(self, version=VERSION, source_version=None):
-        """Build a real source ledger and coherent, immutable release records."""
-        source = Path(tempfile.mkdtemp(dir=self.root))
-        repo = Repository(source)
+    @classmethod
+    @functools.cache
+    def source_ledger(cls, version, source_version):
+        """A real source history, its release commit, changelog and commit date.
+
+        Built once for each pair of versions: up to a dozen commits is some 40
+        git processes, and the fixed identity and dates give every build of one
+        pair the same objects. Callers copy it, so no audit sees another's tree.
+        """
+        repo = Repository(Path(tempfile.mkdtemp(dir=cls.ledgers)))
         repo.commit({'README.md': 'fixture\n'})
         old = locks('0.1.10')
         old['plugin/manifest.json'] = old.pop('manifest.json')
         source_sha = repo.commit(old)
-        self.source_changelog = old['CHANGELOG.md']
+        changelog = old['CHANGELOG.md']
         parsed = contract.Version.parse(source_version or version)
         if not contract.Version.parse(version).legacy:
             repo.git('rm', 'plugin/manifest.json')
@@ -451,7 +502,7 @@ class NativePublicationSteps(unittest.TestCase):
                                              range(0 if parsed.minor else 1, parsed.patch + 1)])
             history = ['0.1.10']
             for entry in ladder:
-                self.source_changelog = locks(entry, list(reversed(history)))['CHANGELOG.md']
+                changelog = locks(entry, list(reversed(history)))['CHANGELOG.md']
                 source_sha = repo.commit(locks(entry, list(reversed(history))))
                 history.append(entry)
             if parsed > contract.Version(1, 0, 0):
@@ -460,8 +511,15 @@ class NativePublicationSteps(unittest.TestCase):
                 # is exactly what a following release does to the changelog
                 # under it. The audit must still re-derive the body the source
                 # commit produced, so a working-tree read fails here.
-                repo.commit({'CHANGELOG.md': self.source_changelog.replace(
+                repo.commit({'CHANGELOG.md': changelog.replace(
                     f'- Entry for {parsed}.', f'- Entry for {parsed}, edited after publication.')})
+        return repo.root, source_sha, changelog, repo.git('show', '-s', '--format=%cI', source_sha)
+
+    def prepare_audit(self, version=VERSION, source_version=None):
+        """A fresh copy of the source ledger and coherent, immutable release records."""
+        ledger, source_sha, self.source_changelog, committed_at = self.source_ledger(version, source_version)
+        source = Path(tempfile.mkdtemp(dir=self.root))
+        shutil.copytree(ledger, source, dirs_exist_ok=True)
         scripts = source / 'scripts/ci'
         scripts.mkdir(parents=True)
         shutil.copy2(ROOT / 'scripts/ci/release_contract.py', scripts)
@@ -505,7 +563,7 @@ class NativePublicationSteps(unittest.TestCase):
                           object=dict(type='commit', sha=source_sha),
                           tagger=dict(name=actor['login'],
                                       email='41898282+github-actions[bot]@users.noreply.github.com',
-                                      date=repo.git('show', '-s', '--format=%cI', source_sha)))
+                                      date=committed_at))
         state = dict(release=release, calls=[], files={name: base64.b64encode(data).decode()
                                                       for name, data in files.items()},
                      api={api + 'releases/latest': release,
@@ -530,9 +588,9 @@ class NativePublicationSteps(unittest.TestCase):
     def run_audit(self, scenario=''):
         document = miniyaml.load_one((ROOT / '.github/workflows/release-audit.yml').read_text())
         step = document['jobs']['audit']['steps'][-1]
-        return subprocess.run(['bash', '--noprofile', '--norc', '-e'], input=step['run'],
-                              cwd=self.audit_root, env={**self.audit_environment, 'MODEL_SCENARIO': scenario},
-                              capture_output=True, text=True, timeout=30)
+        return self.shell(['bash', '--noprofile', '--norc', '-e'],
+                          {**self.audit_environment, 'MODEL_SCENARIO': scenario},
+                          input=step['run'], cwd=self.audit_root)
 
     def test_read_only_audit_revalidates_legacy_and_native_releases(self):
         for version in ['0.1.10', VERSION, '0.1.14', '0.1.15']:
@@ -548,13 +606,21 @@ class NativePublicationSteps(unittest.TestCase):
                 self.assertEqual([call for call in calls if call.startswith('attestation:')],
                                  ['attestation:' + name for name in contract.PLUGIN_FILES] if version == '0.1.15' else [])
 
+    @staticmethod
+    def archives(version):
+        """The server archives a release of `version` carries, and its CLI packages."""
+        return ([contract.server_archive_asset_name(version, platform)
+                 for platform in contract.RELEASE_MANIFEST_PLATFORMS],
+                [f'obsync-cli-{version}-{platform}.zip' for platform in contract.CLI_PLATFORMS]
+                if contract.Version.parse(version).cli_archives else [])
+
+    # The next four are one claim over 26 audits. They are four tests because
+    # run_python_tests.py never divides a test, and the worker that drew all 26
+    # audits would finish long after the others.
     def test_the_audit_rebinds_server_and_cli_archives(self):
         for version in (SERVER_VERSION, '1.1.6'):
-            names = [contract.server_archive_asset_name(version, platform)
-                     for platform in contract.RELEASE_MANIFEST_PLATFORMS]
-            clients = ([f'obsync-cli-{version}-{platform}.zip' for platform in contract.CLI_PLATFORMS]
-                       if contract.Version.parse(version).cli_archives else [])
-            names += clients
+            servers, clients = self.archives(version)
+            names = servers + clients
             self.prepare_audit(version)
             result = self.run_audit()
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -562,30 +628,39 @@ class NativePublicationSteps(unittest.TestCase):
             self.assertEqual(len([call for call in calls if call.startswith('download:')]), 5 + len(names))
             self.assertEqual([call for call in calls if call.startswith('attestation:')],
                              ['attestation:' + name for name in [*contract.PLUGIN_FILES, *names]])
-            for name in names:
-                for scenario in ('changed:' + name, 'attestation:' + name):
-                    with self.subTest(version=version, scenario=scenario):
-                        self.prepare_audit(version)
-                        result = self.run_audit(scenario)
-                        self.assertNotEqual(result.returncode, 0)
-                        calls = json.loads(self.state.read_text())['calls']
-                        self.assertIn(('download:' if scenario.startswith('changed:') else 'attestation:') + name, calls)
-                        self.assertFalse(any(call.startswith('cosign:') for call in calls))
-            for name in clients:
-                for change in ('missing', 'duplicate'):
-                    with self.subTest(version=version, member=name, change=change):
-                        self.prepare_audit(version)
-                        state = json.loads(self.state.read_text())
-                        release = state['api']['repos/snaraj/obsync/releases/latest']
-                        selected = next(asset for asset in release['assets'] if asset['name'] == name)
-                        if change == 'missing':
-                            release['assets'].remove(selected)
-                        else:
-                            release['assets'].append(dict(selected))
-                        self.state.write_text(json.dumps(state))
-                        self.assertNotEqual(self.run_audit().returncode, 0)
-                        calls = json.loads(self.state.read_text())['calls']
-                        self.assertFalse(any(call.startswith('cosign:') for call in calls))
+
+    def refuses_each_archive(self, fault, reached):
+        for version in (SERVER_VERSION, '1.1.6'):
+            for name in sum(self.archives(version), []):
+                with self.subTest(version=version, scenario=fault + name):
+                    self.prepare_audit(version)
+                    self.assertNotEqual(self.run_audit(fault + name).returncode, 0)
+                    calls = json.loads(self.state.read_text())['calls']
+                    self.assertIn(reached + name, calls)
+                    self.assertFalse(any(call.startswith('cosign:') for call in calls))
+
+    def test_the_audit_refuses_each_changed_archive(self):
+        self.refuses_each_archive('changed:', 'download:')
+
+    def test_the_audit_refuses_each_unattested_archive(self):
+        self.refuses_each_archive('attestation:', 'attestation:')
+
+    def test_the_audit_refuses_a_missing_or_duplicate_cli_archive(self):
+        for name in self.archives('1.1.6')[1]:
+            for change in ('missing', 'duplicate'):
+                with self.subTest(member=name, change=change):
+                    self.prepare_audit('1.1.6')
+                    state = json.loads(self.state.read_text())
+                    release = state['api']['repos/snaraj/obsync/releases/latest']
+                    selected = next(asset for asset in release['assets'] if asset['name'] == name)
+                    if change == 'missing':
+                        release['assets'].remove(selected)
+                    else:
+                        release['assets'].append(dict(selected))
+                    self.state.write_text(json.dumps(state))
+                    self.assertNotEqual(self.run_audit().returncode, 0)
+                    calls = json.loads(self.state.read_text())['calls']
+                    self.assertFalse(any(call.startswith('cosign:') for call in calls))
 
     def test_the_audit_of_a_release_after_1_0_0_reads_the_source_commit_changelog(self):
         """The three wiring mutants this closes: the audit dropping
@@ -634,9 +709,8 @@ class NativePublicationSteps(unittest.TestCase):
         proof = self.root / 'build-bundle.json'
         proof.write_text('SENTINEL-BUILD-BUNDLE')
         verify = self.steps['Verify the native build provenance before release publication']
-        result = subprocess.run(['bash', '-e'], input=verify['run'], cwd=ROOT,
-                                env={**self.env, 'SOURCE_SHA': state['provenance']['source_sha'],
-                                     'ATTESTATION_BUNDLE': str(proof)}, capture_output=True, text=True)
+        result = self.shell(['bash', '-e'], {**self.env, 'SOURCE_SHA': state['provenance']['source_sha'],
+                                             'ATTESTATION_BUNDLE': str(proof)}, input=verify['run'], cwd=ROOT)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(self.state.read_text())['calls'],
                          ['attestation:' + name for name in members])
@@ -644,8 +718,7 @@ class NativePublicationSteps(unittest.TestCase):
                    str(directory), state['provenance']['source_sha'], str(proof)]
         for scenario in ['', *['attestation:' + member for member in members]]:
             with self.subTest(scenario=scenario):
-                result = subprocess.run(command, env={**self.env, 'MODEL_SCENARIO': scenario},
-                                        capture_output=True, text=True, timeout=10)
+                result = self.shell(command, {**self.env, 'MODEL_SCENARIO': scenario})
                 self.assertEqual(result.returncode == 0, not scenario, result.stderr)
         for name in clients:
             path = archives / name
@@ -658,7 +731,7 @@ class NativePublicationSteps(unittest.TestCase):
                     else:
                         shutil.copyfile(path, duplicate)
                     before = json.loads(self.state.read_text())['calls']
-                    result = subprocess.run(command, env=self.env, capture_output=True, text=True, timeout=10)
+                    result = self.shell(command, self.env)
                     if change == 'missing':
                         held.rename(path)
                     else:
@@ -668,15 +741,15 @@ class NativePublicationSteps(unittest.TestCase):
         for source, repository in [('invalid', 'snaraj/obsync'), (state['provenance']['source_sha'], 'other/repo')]:
             before = json.loads(self.state.read_text())['calls']
             command[3] = source
-            result = subprocess.run(command, env={**self.env, 'GITHUB_REPOSITORY': repository}, capture_output=True)
+            result = self.shell(command, {**self.env, 'GITHUB_REPOSITORY': repository})
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(json.loads(self.state.read_text())['calls'], before)
         command[3] = 'f' * 40
-        self.assertNotEqual(subprocess.run(command, env=self.env, capture_output=True).returncode, 0)
+        self.assertNotEqual(self.shell(command, self.env).returncode, 0)
         command[3] = state['provenance']['source_sha']
         proof.write_text('')
         before = json.loads(self.state.read_text())['calls']
-        self.assertNotEqual(subprocess.run(command, env=self.env, capture_output=True).returncode, 0)
+        self.assertNotEqual(self.shell(command, self.env).returncode, 0)
         self.assertEqual(json.loads(self.state.read_text())['calls'], before)
 
     def test_native_verifier_arguments_reach_the_real_gh_bundle_parser(self):

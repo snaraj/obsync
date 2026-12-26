@@ -16,6 +16,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_contract as contract  # noqa: E402
+from workflow_runs import strip_comment  # noqa: E402
 
 SENTINEL = contract.CHART_DIGEST_SENTINEL
 IMAGE_DIGEST = "sha256:" + "1" * 64
@@ -88,7 +91,7 @@ class Repository:
         "GIT_COMMITTER_EMAIL": "39077795+snaraj@users.noreply.github.com",
         "GIT_AUTHOR_DATE": "2026-09-07T00:00:00+00:00",
         "GIT_COMMITTER_DATE": "2026-09-07T00:00:00+00:00",
-        "PATH": "/usr/bin:/bin:/usr/local/bin",
+        "PATH": os.environ["PATH"],
     }
 
     def __init__(self, root: Path) -> None:
@@ -304,9 +307,10 @@ class TheClassifier(GitFixture):
         self.assertTrue(contract.is_documentation_path("docs/nested/deep.md"))
 
     def test_a_workflow_contract_or_test_only_range_classifies_no_artifact(self):
-        # Requirement 10: nothing shipped is built from these trees, so a range
+        # Requirement 10: nothing shipped is built from these paths, so a range
         # confined to them is no release of byte-identical product.
         head = self.repository.commit({
+            "Makefile": "check:\n",
             ".github/workflows/pr-gate.yml": "name: gate\n",
             "scripts/ci/test_x.py": "pass\n",
             "scripts/validation/run.sh": "true\n",
@@ -318,6 +322,7 @@ class TheClassifier(GitFixture):
         self.assertTrue(contract.docs_only(self.root, self.base, self.base) is True)
         self.assertFalse(contract.docs_only(self.root, self.base, head),
                          "a workflow change still runs every end-to-end job")
+        self.assertFalse(contract.is_documentation_path("Makefile"), "and so does a Makefile change")
 
     def test_a_shipped_input_without_a_release_step_still_denies(self):
         # The Dockerfile, the lockfiles, the toolchain pin and the product
@@ -325,12 +330,42 @@ class TheClassifier(GitFixture):
         # STARTS like a no-artifact tree is not inside it.
         for path in ("Dockerfile", "Cargo.lock", "plugin/package-lock.json", "rust-toolchain.toml",
                      ".dockerignore", "plugin/src/main.ts", "plugin/tests/x.mjs", ".githubx/a.yml",
-                     "scripts/cix/a.py", "crates/obsyncd/src/tests/a.rs", "chart/templates/x.yaml"):
+                     "scripts/cix/a.py", "crates/obsyncd/src/tests/a.rs", "chart/templates/x.yaml",
+                     "Makefile.in", "plugin/Makefile", "GNUmakefile"):
             with self.subTest(path=path):
                 self.assertFalse(contract.is_no_artifact_path(path))
         head = self.repository.commit({"Dockerfile": "FROM scratch\n"}, "image")
         with self.assertRaisesRegex(contract.ContractError, "without one exact release step: Dockerfile"):
             self.classify(self.base, head)
+
+    # These two are what earns the Makefile its place in NO_ARTIFACT_FILES. A
+    # change that has CI build with it, or lets an image stage read it, takes it
+    # out again.
+    def test_ci_asks_the_makefile_for_nothing_but_help(self):
+        root = Path(__file__).resolve().parents[2]
+        for path in (path for folder in (".github/workflows", "scripts/ci", "cli")
+                     for path in sorted((root / folder).iterdir())):
+            if path.is_dir() or path.suffix == ".md" or path.name.startswith("test_"):
+                continue
+            code = "\n".join(map(strip_comment, path.read_text(encoding="utf-8").splitlines()))
+            # In a shell any word can be the command ("could not make" is prose);
+            # a program has to name it in a string.
+            shell = path.suffix in (".yml", ".sh", ".ps1")
+            with self.subTest(path=path.name):
+                self.assertNotRegex(code, r"(?<!not )\bg?make\b(?! (-f \S+ )?help\b)" if shell else r"[\"'`]g?make\b")
+
+    def test_no_image_stage_can_read_the_makefile(self):
+        root = Path(__file__).resolve().parents[2]
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")
+        self.assertNotIn("--mount", dockerfile, "a mount can read the context without a COPY")
+        copies = [line.split() for line in re.findall(r"(?im)^\s*(?:COPY|ADD)\s(.*)", dockerfile)]
+        sources = [word for words in copies if not any(word.startswith("--from=") for word in words)
+                   for word in words[:-1] if not word.startswith("--")]
+        self.assertTrue(sources, "the Dockerfile copies nothing, so this checks nothing")
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertTrue((root / source).exists(), "a pattern could match the Makefile, so name the path")
+                self.assertNotIn((root / source).resolve(), (root / "Makefile", root))
 
     def test_no_release_lock_is_a_no_artifact_path(self):
         for path in (*contract.RELEASE_LOCK_PATHS, "plugin/manifest.json"):

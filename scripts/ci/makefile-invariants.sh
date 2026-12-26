@@ -67,6 +67,12 @@
 # a `;`, and putting it behind a `false &&`, a `||`, or an `if:` -- and
 # requires the same check to refuse every one. A gate that had stopped being
 # able to fail would fail here instead of passing silently forever.
+#
+# THE SUITE RUNNER IS JUDGED FROM OUTSIDE. run_python_tests.py runs every
+# contract suite, its own tests included, so a version of it that reported any
+# run as green would report those green too. Assertion (e) runs it on a probe
+# suite and reads the probe's own record: every test ran exactly once, and one
+# failing test, in any worker's share, fails the run.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -90,7 +96,7 @@ CANONICAL=(
   'helm lint chart'
   'helm template smoke chart --kube-version v1.36.0'
   'python3 -B scripts/ci/chart_pins.py all'
-  "python3 -B -m unittest discover -s scripts/ci -p 'test_*.py'"
+  'python3 -B scripts/ci/run_python_tests.py'
   'gitleaks dir --no-banner --redact'
   'gitleaks git --no-banner --redact --max-target-megabytes=2'
   'docker build --target server --tag'
@@ -281,5 +287,35 @@ rewrite "${workflow}" "${scratch}/workflow.yml" "run: ${probe}" \
   "        if: false\n        run: ${probe}"
 refuses "a workflow step that runs '${probe}' only when a condition holds"
 printf 'makefile-invariants: (d) deleting, commenting or neutralizing one canonical command in either file is refused\n'
+
+# (e) The contract suites' runner runs every test once and can fail.
+mkdir "${scratch}/suite"
+cat > "${scratch}/suite/test_probe.py" <<'PROBE'
+import os
+import unittest
+
+
+class Probe(unittest.TestCase):
+    def probe(self):
+        with open(os.environ["PROBE_RECORD"], "a") as record:
+            record.write(self._testMethodName + "\n")
+        self.assertNotEqual(self._testMethodName, os.environ["PROBE_FAILS"])
+
+    test_1 = test_2 = test_3 = test_4 = test_5 = probe
+PROBE
+suite_passes() {
+  # Run the probe suite with test $1 failing.
+  PROBE_RECORD="${scratch}/record" PROBE_FAILS="$1" \
+    python3 -B "${here}/run_python_tests.py" --start "${scratch}/suite" >/dev/null
+}
+suite_passes none || fail 'the suite runner refused a green suite'
+[ "$(sort "${scratch}/record" | tr '\n' ' ')" = 'test_1 test_2 test_3 test_4 test_5 ' ] \
+  || fail 'the suite runner did not run every test exactly once'
+for failing in test_1 test_2 test_3 test_4 test_5; do
+  if suite_passes "${failing}"; then
+    fail "the suite runner passed a suite whose ${failing} fails"
+  fi
+done
+printf 'makefile-invariants: (e) the suite runner runs every test once and refuses any one failure\n'
 
 printf 'makefile-invariants: the Makefile and the PR gate run one battery\n'
