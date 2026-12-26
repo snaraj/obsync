@@ -153,6 +153,6 @@ Java were preserved. Sanitized evidence and frozen recipes remain.
 
 Physical-iPhone current-byte validation and earlier on-device fixture cleanup
 remain blocked: Computer Use returns `Sky Computer Use native pipe startup
-failed` before discovering the app, including after the owner's unlock. This
+failed` before discovering the app, including after Mirroring was unlocked. This
 does not show that the phone is locked. These results support delta review;
 they do not establish complete release acceptance or authorize Ready/merge.

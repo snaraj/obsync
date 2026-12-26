@@ -1,6 +1,6 @@
 # Native iPhone installation and 1.1.2 acceptance, 2026-09-24
 
-This record uses the user's iPhone through iPhone Mirroring, with a separate
+This record uses a physical iPhone through iPhone Mirroring, with a separate
 synthetic **Candidate 112 phone** vault. The existing **LAN Demo** test vault
 was left on its directory build. No private vault was opened.
 

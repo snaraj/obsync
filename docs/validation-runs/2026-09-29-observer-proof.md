@@ -7,12 +7,11 @@
 > approval ([2026-10-01 pairing with a commitment](2026-10-01-pairing-commitment.md)).
 > Everything else below stands as observed.
 
-The user's requirement: a person using Obsidian on a work laptop, behind an
-employer's VPN, must not expose their notes. This run proves, on a byte
-capture of a real session, that an employer's TLS inspection or a VPN that
-terminates TLS sees only metadata and ciphertext — never note content, file or
-folder names, the vault key or the recovery words — and audits what a party who
-DOES capture a device secret at setup or pairing can do without the vault key.
+This run checked which data a TLS inspection proxy or VPN can read.
+A byte capture of a real session showed metadata and ciphertext. It
+contained no note content, file or folder names, vault key or recovery
+words. A separate check examined what access a device secret captured
+during setup or pairing provides without the vault key.
 
 ## Setup
 
@@ -30,8 +29,8 @@ DOES capture a device secret at setup or pairing can do without the vault key.
   with the `afbf7e7` builds on one side for the version-skew legs. Run 3
   (the final head, `64abf24`): the plugin rebuilt (`main.js`
   `5a856ea67dcb613ef997e683199ce01895d2c68b51afbad4e541e71ef6a8c1ff`), the
-  same `obsyncd` (no server change after `26361c8`). Run 4 (the user's
-  ruling, `e6b19a7`): the plugin rebuilt (`main.js`
+  same `obsyncd` (no server change after `26361c8`). Run 4 (`e6b19a7`):
+  the plugin rebuilt (`main.js`
   `3f8e51114c831484ceeefd534676231fe16047f747a60e94f4c39402282ff73e`), the
   same `obsyncd`, and a bundle whose `manifest.json` says 1.1.5, as the
   release's will (no version is bumped in this change). Every rig ran with a
@@ -145,8 +144,8 @@ The same two rigs and the same recording hop, on the `26361c8` builds.
    you shared. …", the new device showed 717 607, the creator logged
    `kex=legacy`, and a note synced each way. Leg 4 showed the same words when
    the SERVER was the older side; run 3 widened them to "That device, or your
-   obsync server, …", and run 4 narrowed them back, because since the ruling
-   an older server is refused before any code exists.
+   obsync server, …", and run 4 narrowed them again because the plugin
+   refuses an older server before generating a code.
 3. **1.1.4 creator, 1.1.5 new device** (server `26361c8`). The new device's
    screen read "Waiting for approval on the other device. Its prompt shows the
    code 751 374: … That device runs an older obsync; update it so pairing can
@@ -161,7 +160,7 @@ The same two rigs and the same recording hop, on the `26361c8` builds.
    could not open the vault key it was sent: … Nothing was shared."), removed
    itself (`device_revoked … by_device=<itself>`), and stayed unpaired: it
    failed closed, but late, and the creator still announced it as paired.
-   The user's ruling moved the refusal before any code (run 4, below).
+   Run 4 moved the refusal ahead of code generation.
 5. **The final head** (`64abf24`, run 3). Leg 1 again: 170 940 and then
    462 718 on both screens, no warning; the scan: 10 connections, 100
    requests, 98 responses, 26 needles in 325 encodings,
@@ -188,11 +187,11 @@ alone does not open a v2 envelope, that a substituted or stripped exchange key
 changes the match code, and that a malformed key is refused
 (`plugin/test/pairing-v2.test.mjs`, mutants M3510-M3513).
 
-## The user's ruling, live (run 4)
+## Server version check and pairing confirmation (run 4)
 
-The ruling: a server older than 1.1.5 is refused before any code exists
-("fail closed, say it early"), and the creator says "paired" only once the new
-device kept the key.
+The plugin refuses servers older than 1.1.5 before generating a code.
+The creator reports a successful pairing only after the new device
+has kept the key.
 
 1. **1.1.5 creator on a 1.1.4 server** (server `afbf7e7`, whose bundle
    reports 1.1.4). **Pair a new device** showed only "Your obsync server runs

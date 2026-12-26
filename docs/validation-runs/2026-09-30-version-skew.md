@@ -7,9 +7,8 @@
 > approval ([2026-10-01 pairing with a commitment](2026-10-01-pairing-commitment.md)).
 > Everything else below stands as observed.
 
-Run by an agent for the user, on the user's computer, with disposable
-servers, disposable vaults and isolated Obsidian profiles. None of the user's own
-vaults or devices took part.
+An agent ran the checks with disposable servers, disposable vaults and
+isolated Obsidian profiles. Production vaults and devices were excluded.
 
 People update the server and their devices at different times, so for a while
 a 1.1.4 device syncs through a 1.1.5 server, or the other way round. The 1.1.5

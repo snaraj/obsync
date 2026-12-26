@@ -1,7 +1,7 @@
 # 2026-09-29 Android emulator: phone paths (#244, #245, #248, #246, #282, #284)
 
-Agent-operated, for the user, on the user's computer, with a disposable
-server and disposable vaults. None of the user's own vaults or devices took part.
+An agent ran this test with a disposable server and disposable vaults.
+The test used isolated clients and excluded production vaults and devices.
 The phone is an **emulator**, not a physical Android phone. Each journey ran
 at the 1.1.4 release and again at this change, on the same devices and the
 same server.
@@ -21,7 +21,7 @@ same server.
   those journeys do not reach before their verdict. Each copy was installed
   by a manual file copy and a reload, not a production-path install.
 - Desktop: a macOS 27 laptop (Apple silicon), Obsidian 1.13.4, in an isolated
-  profile beside the user's own.
+  profile separate from the existing profile.
 - Phone: an Android 15 emulator (system image `android-35`, Google APIs,
   arm64-v8a; emulator 37.1.11), Obsidian 1.13.8 from the official release
   APK, versionCode 367, the vault in Device storage.

@@ -61,11 +61,11 @@ confirm its notes sync. A server heartbeat is not proof that the recipient holds
 
 ## On a work laptop, or a network you don't control
 
-The question this answers: *I use Obsidian on my work laptop, behind my
-employer's VPN, and I don't want them to see my notes.* Two different things
-are in play: network observation and control of the device itself.
+A VPN or inspection proxy can observe network traffic. A managed laptop
+may also give its administrator access to the device itself. The two
+cases have different privacy guarantees.
 
-**The network — defended.** An employer's VPN, an "TLS-inspecting" proxy, or
+**The network — defended.** An employer's VPN, a TLS-inspecting proxy, or
 any box that decrypts your HTTPS to look inside it, sees exactly what the
 server sees, and no more: that a device talks to your server, how many files
 there are and how big, when they change, and your devices' names, platforms,

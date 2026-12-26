@@ -2340,9 +2340,9 @@ own refusal, retained-note check and explicit re-pairing remain incomplete.
 Normal phone app reopening retained the note, but an attempted App Switcher
 dismissal was not independently confirmed, so this is not a full restart result.
 Strong-rotation J13, fresh-recovery J11, independent phone persisted-file readback
-and final phone cleanup remain open. Mirroring subsequently required the owner's
-Mac authentication. The authorized temporary API has an enforced one-hour cap;
-that cap cannot be extended by this evidence record. Cropped test screenshots
+and final phone cleanup remain open. Mirroring subsequently required
+authentication on the Mac. The authorized temporary API enforces a one-hour
+limit. This evidence record cannot extend it. Cropped test screenshots
 were deleted and are not included in this repository.
 
 

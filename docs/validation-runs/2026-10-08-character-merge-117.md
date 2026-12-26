@@ -15,11 +15,11 @@ in code no run here had reached; `f6ab09fd`, `92ddfdbe` and `844c8e4a` fix them
 again; `aabd09e3` fixes it (defect 12).
 
 - **Date and operator role.** 2026-10-08 and 2026-10-09, `user`, through an
-  agent on the user's development computer.
+  agent on a development computer.
 - **Route.** None of `docs/validation.md`'s production routes. Each lab runs
   its own `obsyncd` built from the candidate on that computer: over loopback
-  HTTP for the desktops; for the phone, through a public quick tunnel of the
-  user's edge provider, so its requests cross a real TLS edge and the public
+  HTTP for the desktops and through a public quick tunnel for the phone.
+  The phone's requests cross a real TLS edge and the public
   internet. Neither establishes the latency of a deployment behind its own
   terminator, and no TLS-inspecting proxy was in the path.
 - **Server.** 1.1.7 candidate, built from each commit in the table below.
@@ -65,9 +65,9 @@ Every build is from a clean tree (`source_dirty: false` in its receipt).
   WebView's trusted input; the keyboard runs type through the emulator's
   on-screen keyboard instead, so composition, suggestions and autocorrect act
   as they do for a person.
-- **iPhone.** The user's own iPhone, driven from the computer through Apple's
+- **iPhone.** A physical iPhone, driven from the computer through Apple's
   iPhone Mirroring, which reaches the phone as a hardware keyboard; a fresh
-  test vault beside the user's own, which was not edited. Obsidian for iOS
+  test vault beside the existing vault, which was not edited. Obsidian for iOS
   1.14.4 (389), read from its settings in session 2. The model and the iOS
   version were not recorded. Same route as the emulator: a public quick
   tunnel, HTTPS trusted by the phone.
@@ -524,7 +524,7 @@ with the character-level contest they mutated. All 2,067 apply at
   speaks for an iPad, though the word hold applies there too, or for a
   physical Android phone, where nothing is held.
 - **A production route.** Loopback for the desktops, a public quick tunnel
-  for the phone; no deployment behind the user's terminator, no
+  for the phone; no deployment behind a production TLS terminator, no
   TLS-inspecting proxy.
 - **Relay within 1.5 s for every keystroke.** The cotype journey fails that
   budget over the tunnel in every session here, as most samples did before

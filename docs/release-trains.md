@@ -1,9 +1,10 @@
 # Release trains after 1.1.5
 
-Owner agreed on 2026-10-03 to retain the proposed groups and continue the
-**v1.1.x patch train**. The [scope record](https://github.com/snaraj/obsync/issues/254#issuecomment-5973109483)
-supersedes the descriptive milestones and proposed 1.2.0 start. These assignments
-are applied on GitHub; they describe planned delivery, not completed acceptance.
+The [approved scope](https://github.com/snaraj/obsync/issues/254#issuecomment-5973109483)
+of 2026-10-03 keeps the **v1.1.x patch train** and replaces the descriptive
+milestones and proposed 1.2.0 start. The table lists the work assigned to
+each version. See [Composition and acceptance](#composition-and-acceptance)
+for the evidence required before a release is complete.
 
 | Release | Scope | Issues |
 | --- | --- | --- |
@@ -25,15 +26,14 @@ experimental engine code does not ship in 1.1.7. #319 moves out of the deferred
 bucket into 1.1.7. #254 and #262 close only after the integrated 1.1.14 management
 train's public artifact and live acceptance; the explicit 1.1.15 work stays open.
 
-Owner decision, 2026-10-12: ship the security train (#344, #346, PR #347)
-first as **v1.1.8**, and move the previously agreed v1.1.8–v1.1.11 trains
-forward one patch version. Their issue memberships remain unchanged; the
-pairing/phone train includes #339 and #340 from the owner's 2026-10-09 ruling.
-The large-files train (#330, #331, #332) was agreed on 2026-10-05. This ordering
-changes no acceptance requirement and does not assert that any train is ready.
+**2026-10-12.** The security release (#344, #346, PR #347) takes **v1.1.8**.
+The former v1.1.8–v1.1.11 groups move forward one patch with their original
+scope and acceptance criteria. These include #339 and #340 for pairing and
+phone validation (2026-10-09) and #330, #331 and #332 for large files
+(2026-10-05).
 
-Owner decision, 2026-10-13: include all six open Dependabot PRs (#348–#353)
-in the same **v1.1.8** security artifact PR (#347). This updates the Node
+**2026-10-13.** All six Dependabot PRs (#348–#353) are part of the
+**v1.1.8** security artifact PR (#347). This updates the Node
 build runtime/image to 26.11.1, the Rust builder image to 1.99.0, CodeQL
 actions to 4.38.3, setup-node to 7.1.0, upload-artifact to 7.0.2 and
 download-artifact to 8.0.2. The repository Rust compiler stays pinned to
@@ -41,10 +41,10 @@ download-artifact to 8.0.2. The repository Rust compiler stays pinned to
 pins and fresh composed validation; the six PRs do not publish separate
 releases. Later release memberships and numbering remain unchanged.
 
-Owner decision, 2026-10-19: include the two newer open Dependabot updates,
-#354 (Node 26.12.0, retaining npm 11.20.0) and #355 (CodeQL 4.39.0), in the
-same **v1.1.8** artifact. These supersede the earlier Node and CodeQL pins;
-the other dependency updates and the Rust compiler pin remain unchanged.
+**2026-10-19.** Two further **v1.1.8** updates supersede the Node and
+CodeQL pins above. #354 specifies Node 26.12.0 with npm 11.20.0 and #355
+specifies CodeQL 4.39.0. The other dependencies and Rust compiler pin
+remain unchanged.
 
 For this release only, the owner waived physical-phone verification as a
 merge gate. The three unattended Android-emulator/native-desktop runs in
@@ -55,47 +55,37 @@ hardware-backed credential-storage behavior. The general physical-device
 requirement and later trains are unchanged. Required CI and independent
 approval of the final commit still apply.
 
-Owner decision, 2026-11-01: ship security issues **#357, #362 and #363**
-first as **v1.1.9**, moving the previously agreed v1.1.9–v1.1.12 groups
-forward one patch to v1.1.10–v1.1.13. Their issue memberships and acceptance
-requirements are unchanged. This is the scoped dependency repair release;
-it does not claim completion of the later feature groups.
+**2026-11-01.** Three releases changed the order of the remaining groups.
+Each moved the following groups forward one patch without changing their
+membership or acceptance requirements.
 
-Owner task, 2026-11-01 (backlog to zero, delivered through merge trains):
-ship the maintenance train (#328, #338, #341 F1/F2, #343, #359, #360, #361,
-#366) as **v1.1.10**, moving the agreed v1.1.10–v1.1.13 groups forward one
-patch to v1.1.11–v1.1.14. Their issue memberships and acceptance requirements
-are unchanged.
+- **v1.1.9** covers the dependency repairs in #357, #362 and #363. The
+  former v1.1.9–v1.1.12 groups move to v1.1.10–v1.1.13.
+- **v1.1.10** covers maintenance (#328, #338, #341 F1/F2, #343, #359, #360,
+  #361, #366). The former v1.1.10–v1.1.13 groups move to v1.1.11–v1.1.14.
+- **v1.1.11** adds Force sync (#369) and restores pairing for devices that
+  missed an encryption upgrade (#370), alongside #364. The former
+  v1.1.11–v1.1.14 groups move to v1.1.12–v1.1.15, confirmed on 2026-11-02.
 
-Owner request, 2026-11-01: the owner's phone fell out of step with the server,
-and the owner asked for Force sync (#369) and for the phone to sync again,
-which needed #370 (a device that missed an encryption upgrade could not pair
-again). Both ship with #364 as **v1.1.11**, moving the agreed v1.1.11–v1.1.14
-groups forward one patch to v1.1.12–v1.1.15. Their issue memberships and
-acceptance requirements are unchanged; the owner confirmed the move on
-2026-11-02.
+**2026-11-02.** For **v1.1.11** only, the owner waived physical-phone
+verification before merge. The [desktop run](validation-runs/2026-11-02-train-1.1.11.md)
+stands. The post-publication check requires pairing a physical iPhone
+removed by the upgrade, keeping its older key, and running Force sync.
+The waiver establishes no iPhone result and leaves later requirements intact.
 
-Owner decision, 2026-11-02: for 1.1.11 the owner waived physical-phone
-verification as a merge gate. A candidate reaches the owner's phone only
-through a download served from the laptop, which the owner's operating rules
-forbid. The desktop record
-([2026-11-02](validation-runs/2026-11-02-train-1.1.11.md)) stands. The
-physical-phone journey runs on the published release right after
-publication: the owner's iPhone, removed by the encryption upgrade, pairs
-again with its older key kept, then Force sync. It is recorded, and a failure
-there is fixed in the next patch. The waiver establishes no iPhone
-behaviour; the general physical-device requirement and later trains are
-unchanged.
+On **v1.1.11**, pairing again prompted an upload of 149 notes already on
+the server (#376). **v1.1.12** combines the fix with #373. The former
+v1.1.12–v1.1.15 groups move to v1.1.13–v1.1.16 with their membership and
+acceptance requirements unchanged.
 
-Owner request, 2026-11-02: pairing the owner's iPhone again on 1.1.11 asked
-to upload 149 notes the server already held (#376). The fix ships with #373
-as **v1.1.12**, moving the agreed v1.1.12–v1.1.15 groups forward one patch
-to v1.1.13–v1.1.16; their issue memberships and acceptance requirements are
-unchanged. From v1.1.12 an Android emulator running the official Obsidian app
-may stand in for the phone (AGENTS.md step 7). For 1.1.12 itself the owner
-chose to skip the pre-merge phone and emulator journeys: the owner's iPhone
-pairing again on the published release is its phone journey, recorded
-afterwards, and a failure there is fixed in the next patch.
+From v1.1.12 an Android emulator running the official Obsidian app may
+stand in for the phone under AGENTS.md step 7. For **v1.1.12** only,
+the owner waived both pre-merge journeys and required pairing a physical
+iPhone on the published release instead. For both v1.1.11 and v1.1.12,
+record the post-publication result and fix any failure in the next patch.
+The [phone record](validation-runs/2026-11-02-phone-1.1.12.md)
+distinguishes successful pairing on v1.1.12 from Force sync on the phone,
+which remains unverified.
 
 ## Composition and acceptance
 
@@ -141,8 +131,8 @@ The release order follows the table; no date or completed capability is promised
   refusals and real-phone evidence before raising advertised limits.
 
 Security, E2EE, durability and performance requirements remain unchanged.
-The owner added CLI help, diagnostics and XDG defaults (#329) during the
-1.1.6 delivery handoff on 2026-10-04; its existing machine interface stays stable.
+The 1.1.6 handoff on 2026-10-04 added CLI help, diagnostics and XDG defaults
+(#329) to the 1.1.7 scope while preserving the existing machine interface.
 Each capability needs its applicable V01–V19, S01–S12 and P01–P10 evidence from
 the [acceptance plan](validation-plans/cli-mcp-v1.1.6.md). Deferred capabilities
 remain visibly unsupported until delivered. No unit-test or CI result substitutes
