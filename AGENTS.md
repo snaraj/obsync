@@ -1,52 +1,33 @@
 # Agent contract — obsync
 
-This is the CANONICAL, vendor-agnostic agent contract for this repository:
-any frontier model, or hurried human, must be able to operate here cold from
-this document alone. Tool-specific entrypoints (CLAUDE.md) only import it.
-Sibling repositories (the owner's two site repositories and the platform
-repository) share these conventions by deliberate copy, never by reference:
-nothing here depends on them.
+This file is the contributor contract. `CLAUDE.md` imports it.
 
-## Cold start — first-session checklist
+## Start here
 
-1. Read this file end to end, then `docs/architecture.md` and
-   `docs/protocol.md`. Those three are the whole briefing.
-2. `git fetch origin` and work from `origin/main`. Never trust a local
-   `main`, a stale worktree, or another agent's summary of remote state.
-3. Verify identity and tooling: `gh auth status` shows the owner's account;
-   commits carry the noreply identity per "Commit identity mechanics"; the
-   pinned toolchain is `rust-toolchain.toml` (Rust 1.98.0, components
-   `rustfmt`, `clippy`, `llvm-tools`) and `plugin/package.json` (Node
-   26.13.0, npm 11.20.0, one exact `typescript` devDependency). The gate
-   verifies these exactly.
-4. Survey live state yourself: `gh issue list`, `gh pr list`, including the
-   open-agent-PR count against the PR budget below.
-5. Claim work through an issue, branch from `origin/main`, and follow
-   "Working a change end to end".
+1. Read this file, [architecture](docs/architecture.md) and the
+   [wire protocol](docs/protocol.md).
+2. Fetch `origin` and use `origin/main` as the base. Check the active GitHub
+   account and the signing identity under “Commit identity mechanics”.
+3. Check the pins in `rust-toolchain.toml` (Rust 1.98.0 with `rustfmt`,
+   `clippy` and `llvm-tools`) and `plugin/package.json` (Node 26.13.0, npm 11.20.0,
+   one exact TypeScript compiler pin).
+4. Check open issues and PRs for overlapping changes and dependencies.
+   Independent drafts can proceed in parallel. Follow “Working a change
+   end to end” below.
 
 ## Purpose and architecture
 
-obsync is self-hosted, end-to-end encrypted live sync for Obsidian: one
-dependency-free Rust binary (`obsyncd`) that stores ciphertext chunks and
-encrypted manifests on local volumes, serves a sync API, a dashboard, and
-plugin-version metadata; plus an Obsidian plugin, distributed through
-Obsidian's native Community Plugins installer, that encrypts on the device and
-talks to that server on every Obsidian platform. Files of any size follow one
-path, bounded only by the backing volume. The reference deployment is a
-single-node Kubernetes cluster on a Raspberry Pi reached over private
-connectivity (LAN or VPN) with a TLS terminator the owner trusts; a tunnel
-provider with an access policy in front is the optional published-hostname
-path, not the reference. It is delivered by the same signed-image,
-digest-pinned release path as the owner's existing sites. The product is
-meant to be trusted and run by strangers, so every deployment concern is a
-configuration value and every security property is true by construction,
-not by setting.
+obsync provides self-hosted, end-to-end encrypted sync for Obsidian. The
+plugin encrypts files on the device. The Rust server stores ciphertext on
+local volumes and serves the API, dashboard and plugin metadata. The reference
+deployment is a single-node Kubernetes cluster on a Raspberry Pi with private
+connectivity and a trusted TLS terminator. A tunnel with access control is
+optional. Keep deployment choices configurable and safety guarantees unconditional.
 
-`docs/architecture.md` is the design; `docs/protocol.md` the wire contract;
-`docs/storage.md` the volume and durability contract; `docs/threat-model.md`
-what is and is not defended; `docs/benchmarks.md` the numbers the reference
-self-hosted sync plugin sets and obsync must beat; `docs/validation.md` the device validation plan;
-`docs/platform-onboarding.md` what the platform repository must add.
+See [storage](docs/storage.md), [threat model](docs/threat-model.md),
+[benchmarks](docs/benchmarks.md), [device validation](docs/validation.md)
+and [platform onboarding](docs/platform-onboarding.md) for their contracts.
+Improve on the reference plugin’s benchmark results.
 
 ## Requirements
 
@@ -247,32 +228,21 @@ explicit boundary, not a claim that the source contains no provider strings.
 
 ## Package layout
 
-- `crates/obsync-core`: one module per primitive (`sha256`, `hmac`,
-  `hkdf`, `crc32`, `hex`, `base32`, `base64`, `ct`, `json`, `http`), each
-  with its tests beside it. No I/O except in `http`.
-- `crates/obsyncd`: `config`, `signal` (the only unsafe), `log`,
-  `storage/{blobs,journal,index,gc,scrub}`, `api/{auth,pairing,sync,
-  chunks,changes,admin,plugin}`, `dashboard` (serves `OBSYNC_DASHBOARD_DIR`), `cli`
-  (`serve`, `check`, `setup-token`, `recovery`, `export`). Type declarations live in
-  `types.rs` per module group; methods stay beside the logic they serve.
-- `plugin/src`: `main.ts` (plugin entry), `crypto.ts`, `chunker.ts`,
-  `state.ts`, `transport.ts`, `sync/{push,pull,conflict}.ts`,
-  `pairing.ts`, `policy.ts`, `ui/`. `plugin/build.mjs` is the homegrown
-  bundler that emits one `main.js`.
-- `dashboard/`: `index.html`, `app.css`, `app.js`, `lib.js` (pure functions,
-  tested under `node --test`), plus `dev/` (a mock server for development)
-  and `test/`.
+- `crates/obsync-core` contains shared primitives with adjacent tests.
+  Only the HTTP module performs I/O.
+- `crates/obsyncd` owns storage, the API, dashboard serving and offline recovery.
+  Keep declarations in each group’s `types.rs` and methods beside the logic.
+- `crates/obsync-cli` builds the native management CLI. `cli/` holds its
+  platform helpers and installation tests.
+- `plugin/src/` contains the Obsidian plugin. `plugin/build.mjs` bundles it.
+- `dashboard/` contains the static UI, development server and tests.
 
 ## Build, test, and release flows
 
-`make check` is the canonical gate and CI runs the same battery:
-`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
-`cargo test --workspace`, coverage against `RUST_COVERAGE_FLOOR`, the plugin
-build and `node --test`, the release Rust CLI build and `python3 cli/check.py`,
-chart lint plus the pin scripts under `scripts/ci`,
-the contract suites (`python3 -B -m unittest discover -s scripts/ci`), and
-both secret scans. Frontend and backend checks run once, natively; only the
-final image stage is per-target.
+`make check` is the canonical local gate. The [Makefile](Makefile) lists
+the commands and `scripts/ci/makefile-invariants.sh` verifies CI parity.
+Build and check the frontend and backend once natively. Only the final
+image stage runs per target. See the [CI map](docs/ci-map.md).
 
 The CLI's initial ratchet-only passing-test floor is 13 on POSIX and 2 on
 Windows subprocess tests; skipped tests never count. Cargo runs the actual
@@ -282,12 +252,10 @@ advertising the corresponding installation or filesystem capability. Windows
 acceptance additionally requires the ordinary-user public installer and context
 journey in `scripts/ci/cli-windows-native.ps1`.
 
-Releases follow requirement 10. The publisher's read-only authorization job
-verifies the exact run, repository, workflow path, push event, main branch,
-source SHA, and PR-gate job inventory before its write/packages/OIDC job can
-start; it emits the signed image, signed OCI chart, plugin bundle, and one
-immutable Release carrying one deterministic evidence manifest. Deployment
-resolves digests, never tags.
+Before publication, the read-only authorization job verifies the run,
+repository, workflow path, push event, main branch, source SHA and PR-gate
+job inventory. Only then may the publisher use write, packages and OIDC
+permissions. Requirement 10 defines the artifacts and deployment boundary.
 
 ## Adversarial review protocol
 
@@ -388,16 +356,17 @@ implementation, review or merge authority.
 
 ### After review, Ready
 
-Once the independent review has approved the exact final head and all
-required checks are green, the coordinator flips Ready and the owner merges.
-No third pass is required. A green check, a peer approval, or a ready state
-is evidence, never authority.
+Only the coordinator marks a draft Ready. Require a current `main` base,
+green checks and an independent APPROVE receipt on the exact final head,
+resolved findings and proof of the release consequence. For artifact PRs
+recheck the next release step against that base. No third review is required.
+The owner merges.
 
 ## GitHub conventions
 
 - **Issues first.** Substantive work is tracked as a labeled issue; PRs use
   an exact standalone `Closes #N` line.
-- **Labels.** One taxonomy, identical across the fleet:
+- **Labels.** Use these repository labels:
   `production-readiness`, `conventions`, `security`, `tests`, `ci`, `docs`,
   `release`, `fix`, `provider-neutrality`, `delivery-lane`, `features`,
   `requires-review`, `cybersecurity-review-requested`, `priority-high`,
@@ -410,11 +379,9 @@ is evidence, never authority.
   AND the acting agent's own label: `fable5.1` (Claude Fable 5.1, `D97706`),
   `opus5.6` (Claude Opus 5.6), `opus5.5` (Claude Opus 5.5), `opus5` (Claude Opus 5), `sonnet5` (Claude Sonnet 5, `0EA5E9`), `5.6-sol`
   (ChatGPT 5.6 Sol), `gpt-6` (Codex GPT-6). Body signature must match the label.
-- **PR budget.** At most 3 agent PRs open by default. The owner authorized
-  the bootstrap wave (core, server, plugin, scaffold, dashboard) to run in
-  parallel on 2026-09-07; that override does not carry forward.
-- **Merge authority.** THE OWNER ALONE MERGES. Every agent PR opens as a
-  draft. Never self-approve; never force-push a shared ref.
+- **Drafts.** Open every agent PR as a draft. Never approve your own work.
+  Requirement 2 governs merges and protected history.
+
 - **Milestones and assignee.** Every PR and issue has the owner as assignee.
   Work with an agreed release carries that numbered milestone; proposed work
   awaiting a release decision follows the explicit exception below.
@@ -438,42 +405,27 @@ is evidence, never authority.
   merge; history is append-only.
 - **Commits.** Detailed bodies to the review evidence standard: problem,
   mechanism, enumerated changes, evidence, `+/−` accounting, signed per lane.
-- **Dependabot** covers `github-actions` and `docker` only; there is no
-  package ecosystem to update. Dependency PRs obey the same release-step,
-  changelog, exact-head review, and base-freshness controls.
-- **Merge readiness.** Draft remains Draft until every check is green at the
-  exact head, the base equals current `main`, all findings are resolved, a
-  fresh exact-head APPROVE receipt exists, the next release step still follows
-  that base for an artifact PR, and the automatic release consequence is
-  proven.
-  Only the coordinator flips Ready.
+- **Dependabot** covers `github-actions` and `docker` only. Dependency PRs obey the
+  same release-step, changelog, exact-head review and base-freshness controls.
 
 ## Parallel agents in one checkout
 
-Several agents work this repository at once. Git worktrees under
-`.worktrees/` (ignored) are the isolation mechanism.
-
-- The shared checkout is nobody's workspace: it stays on `main`, clean.
-- One writer per branch, always. A tree moving under you belongs to another
-  executor; stop.
-- Each lane creates its own worktree: `git worktree add .worktrees/<lane>
-  -b <branch> origin/main` (or a declared predecessor branch), works there,
-  pushes only its own branch, and removes the worktree when its PR closes.
-- Reviewers work disposably in a scratch worktree they remove afterwards
-  and report the removal in the receipt.
-- **Clean up after yourself: a hard rule.** The machine's disk is yours to
-  use for fixtures on that condition. Every run removes what it created when
-  it ends, on failure too: tree copies, temp folders, vault copies, server
-  data, images and build caches it pulled, VMs, emulator images. A lane's
-  lab goes when the record that cites it is committed. Check free space
-  before a long batch, and stop below about 20 GB. Leftover test sandboxes
-  once filled the owner's machine (573 GiB in one temp folder) and stopped
-  every agent on it.
+- Keep the shared checkout clean on `main`. Use one writer per branch.
+  If another writer changes your worktree, stop and coordinate.
+- Create an isolated worktree with
+  `git worktree add .worktrees/<lane> -b <branch> origin/main`.
+  For dependent work, declare the predecessor and branch from it.
+  Push only your branch. Remove your worktree when its PR closes.
+- Review in a disposable worktree, remove it and record cleanup in the receipt.
+- Check free space before long batches and stop below about 20 GB.
+  Remove your temporary copies, test data, images, build caches, VMs and
+  emulators on success or failure. Remove a retained lab once its evidence
+  is committed. Preserve other workers’ resources.
 
 ## Working a change end to end
 
 1. **Claim the work.** File or take the issue; label it (both agent
-   labels), assign the owner, set a milestone.
+   labels), assign the owner and follow the milestone rules above.
 2. **Branch from `origin/main`** after `git fetch origin`; grammar
    `<lane>-<effort>/<issue#>-<topic>` (e.g. `opus5-high/12-storage-engine`),
    effort in `low | med | high | xhigh | max`. A branch with no issue states
@@ -484,13 +436,15 @@ Several agents work this repository at once. Git worktrees under
 3. **Build the change** inside the requirements. Mutate every guard you
    add before hand-off: delete or invert it locally, prove the suite goes
    red, restore. The reviewer's mutation matrix is the second pass.
-4. **Run the full local gate** (`make check`), both secret scans, then
-   commit under the pinned identity with an evidence-standard body ending
+4. **Validate.** Run `make check` and the applicable checks in “Adversarial
+   review protocol”. For documentation alone, run the relevant checks
+   specified there. Run both secret scans before every push.
+   Commit under the pinned identity with an evidence-standard body ending
    with your signature. Before every push: `git log -1 --format=%B | tail
    -1` shows the lane line last, and the range contains no trailer.
 5. **Push and open a DRAFT PR** with `Closes #N`, both agent labels, owner
-   assignee, milestone, signed body with reproducible numbers. Apply
-   `requires-review` once complete-from-author.
+   assignee, applicable milestone and a signed body with reproducible numbers.
+   Apply `requires-review` once complete-from-author.
 6. **Adversarial review**; before yielding, establish how the author will
    receive replies on this exact PR, following "Author reply delivery".
    Reviewer-dispatch labels alone do not prove verdict delivery. Read any
@@ -507,7 +461,7 @@ Several agents work this repository at once. Git worktrees under
 8. **Prove server release controls** for an automatic-release change per
    `docs/release.md`.
 9. **Owner comments** are answered with reproduction, not assertion.
-10. **The owner merges.** Nothing else substitutes.
+10. Follow “After review, Ready” above.
 
 ## Commit identity mechanics
 
