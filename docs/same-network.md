@@ -34,7 +34,8 @@ yours to choose, and on a home network they are:
   `.local` name depends on the device; if any one of yours cannot, use a
   router DNS name for all of them.
 - **`OBSYNC_BIND_ADDRESS`**: the server computer's address on your network.
-  The server then answers only on that network.
+  This selects the address Docker listens on. Restrict which devices can
+  connect through your router and firewall.
 - **The ports**: 80 and 443. On a Mac, Docker Desktop refuses them unless
   **Enable privileged port mapping** is on in its settings. Otherwise set
   `OBSYNC_HTTP_PORT=8080` and `OBSYNC_HTTPS_PORT=8443`, and add `:8443` to
@@ -50,9 +51,8 @@ Where to find each, by the server computer's system:
 
 **Let your devices in.** A computer's firewall can drop every connection from
 the phone even while the server is running; the table's third column says what
-to allow, on the ports you moved them to if you did. Which devices can connect
-at all is decided by `OBSYNC_BIND_ADDRESS`, your router and your firewall,
-never by the name or the certificate
+to allow, on the ports you moved them to if you did. The name and certificate identify the server. They do not control which
+devices can reach it
 ([Which address it is published on](server.md#which-address-it-is-published-on)).
 
 Use the name you chose for **`OBSYNC_HOST`** in the plugin's **Server URL**.
