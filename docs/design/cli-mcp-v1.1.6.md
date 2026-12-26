@@ -718,10 +718,10 @@ grants, native setup apply and device policy/revoke. P10 applies to every plugin
 or server change. Deferred gates remain named and unrun, never relabeled passed.
 
 WP1 may proceed while the independently reviewed auth design is prepared. Auth
-and durable operation enforcement precede mutation tools. Deliver one artifact
-PR at a time with one release step per merge; do not compose the milestone into
-one release. PR-4c can follow WP2 independently of WP3 only if unavailable native
-reads are reported truthfully.
+and durable operation enforcement precede mutation tools. PR-4c can follow
+WP2 independently of WP3 only if unavailable native reads are reported
+truthfully. The packages can be reviewed separately before assembly under
+the [release plan](../release-trains.md#composition-and-acceptance).
 
 The first CLI artifact PR adds its package/build/test runner, a measured initial
 CLI test floor and source provider-neutrality checks. If it adds Release assets,
