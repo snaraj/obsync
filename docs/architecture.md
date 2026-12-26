@@ -1231,6 +1231,23 @@ long poll and needs its timeout raised.
    lengths to fill its budget, and refuses any answer larger than that
    budget, falling back to one GET per note.
 
+   A RUN OF EDITS IS APPLIED AS ITS LAST ONE (plugin 1.1.13). A device that
+   was away is sent every version of each note, and applied each in full. Now,
+   at the first of a run of edits, it applies the last of the run, and passes
+   the others as the feed reaches them (`CatchUp`, `sync/pull.ts`). The
+   server's `heads` is not enough to skip on: the version it promises may never
+   arrive, or be refused. A run is made only of entries of the page in hand.
+   The first names the version held here as a parent, each names the one
+   before it, and each manifest is opened first and must be an ordinary edit
+   at the note's own name. A deletion, a move, an automatic answer, a reseeded
+   version, one this device made or may not hold, one the background lane
+   takes, and a fork still open end the run before them, so they meet the note
+   the replay would have left. A note with unpushed changes here starts no
+   run. The cursor stays before a run until its last edit is on disk; if that
+   edit does not land, `decision=replayed` names the reason and that note's
+   edits in the page are applied one by one, which leaves the newest that
+   does. A note edited over several pages is written once a page.
+
    ONE RECORD THIS DEVICE CANNOT WRITE NEVER HOLDS UP THE REST (issue #144).
    A write the host's filesystem refuses for that one file (`EPERM`, `EBUSY`,
    `EACCES`, `EROFS`, `ENOSPC`, `EDQUOT`, `ENAMETOOLONG`), a phone's write

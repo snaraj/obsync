@@ -1,0 +1,12 @@
+# M4285: a run's history is not kept for a merge
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -997,7 +997,7 @@
+     if (newest === undefined || run.length < 2) return false;
+     let reason = "not_landed";
+     // A save that lands during the download is merged over this history (`hold`).
+-    for (const entry of run) hold(context, change.file_id, entry);
++    
+     try {
+       await applyChange(context, newest, undefined, held);
+     } catch (error) {

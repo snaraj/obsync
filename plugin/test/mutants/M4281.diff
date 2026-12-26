@@ -1,0 +1,12 @@
+# M4281: a run that did not land is counted as landed
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1005,7 +1005,7 @@
+       reason = error.reason;
+     }
+     const now = state.pathByFileId(change.file_id);
+-    const landed = now !== undefined && state.fileByPath(now)?.versionId === newest.version_id;
++    const landed = now !== undefined;
+     if (!landed) this.off.add(change.file_id);
+     context.host.log(
+       `pull decision=${landed ? "caught_up" : "replayed reason=" + reason} file=${change.file_id} versions=${run.length} ` +

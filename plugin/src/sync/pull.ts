@@ -917,6 +917,131 @@ export class Prefetch {
   }
 }
 
+/**
+ * A RUN OF EDITS IS APPLIED AS ITS LAST ONE. A device that was away replayed
+ * every version another device had made of a note it holds, each with its own
+ * download, flushes and save of the whole data file, to leave only the last
+ * on disk. At the first edit of a run, the last one is applied instead, and
+ * the feed then passes the others.
+ *
+ * ON WHAT THIS PAGE HOLDS, NEVER ON THE SERVER'S WORD. `heads` says a newer
+ * version exists; it may never arrive, or be refused. So a run is made of
+ * frames already received: each names the one before it as a parent, the first
+ * names the version held here, and each manifest is opened first (which
+ * proves those parents, `openManifest`) and is an ordinary edit at the name
+ * the note has. Anything else -- a deletion, a move, an automatic answer, a
+ * version this device made or may not hold, a live fork -- ends the run
+ * before it, so it finds the note exactly as the replay left it.
+ *
+ * APPLIED EARLY, NOT SKIPPED EARLY. The cursor stays before the run until its
+ * last edit is on disk, so a crash or a lost connection leaves nothing owed.
+ * Where that edit does not land -- its chunk is missing, the disk or an
+ * editor refuses it -- the file's edits are replayed one by one as before,
+ * which leaves the newest that does. A note with changes of its own here
+ * starts no run.
+ */
+export class CatchUp {
+  private readonly files = new Map<string, ChangeRecord[]>();
+  /** Versions the record here is, or descends from: nothing is left to do for them. */
+  private readonly passed = new Set<string>();
+  /** Files whose run did not land: replayed. */
+  private readonly off = new Set<string>();
+
+  /** `largest`: a bigger version is the background lane's (`engine.ts`, `background`). */
+  constructor(private readonly context: SyncContext, changes: readonly ChangeRecord[], private readonly largest: number) {
+    for (const change of changes) {
+      const entries = this.files.get(change.file_id);
+      if (entries === undefined) this.files.set(change.file_id, [change]);
+      else entries.push(change);
+    }
+  }
+
+  covers(change: ChangeRecord): boolean {
+    return this.passed.has(change.version_id);
+  }
+
+  /** Apply the run `change` starts, if it starts one. False leaves `change` to the ordinary apply. */
+  async apply(change: ChangeRecord): Promise<boolean> {
+    const { context } = this;
+    const { state } = context;
+    const entries = this.files.get(change.file_id) as ChangeRecord[];
+    const path = state.pathByFileId(change.file_id);
+    const held = path === undefined ? undefined : state.fileByPath(path)?.versionId;
+    if (entries.length < 2 || path === undefined || held === undefined || this.covers(change) || this.off.has(change.file_id)) return false;
+    // What the held version was made from, by the parents received: the rest
+    // of a run that landed, and of one a page read again had landed before.
+    const behind = new Set([held]);
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const entry = entries[i] as ChangeRecord;
+      if (!behind.has(entry.version_id)) continue;
+      this.passed.add(entry.version_id);
+      for (const parent of entry.parents) behind.add(parent);
+    }
+    if (this.covers(change) || !change.parents.includes(held) || (await competing(context, path, change.file_id)) !== null) return false;
+    const started = context.now();
+    const run: ChangeRecord[] = [];
+    let last = held;
+    for (const entry of entries.slice(entries.indexOf(change))) {
+      if (!entry.parents.includes(last)) {
+        // The other side of a fork is judged in its own turn. One a later
+        // version closed is no more there than a frame the feed skips, so the
+        // run goes on past it; one still a head is a fork to settle first.
+        if (!entry.deleted && entry.device_id !== context.deviceId && entry.heads.length > 0 && !entry.heads.includes(entry.version_id)) continue;
+        break;
+      }
+      if (!(await this.ordinary(entry, path))) break;
+      run.push(entry);
+      last = entry.version_id;
+    }
+    const newest = run[run.length - 1];
+    if (newest === undefined || run.length < 2) return false;
+    let reason = "not_landed";
+    // A save that lands during the download is merged over this history (`hold`).
+    for (const entry of run) hold(context, change.file_id, entry);
+    try {
+      await applyChange(context, newest, undefined, held);
+    } catch (error) {
+      if (!(error instanceof Unwritable)) throw error;
+      reason = error.reason;
+    }
+    const now = state.pathByFileId(change.file_id);
+    const landed = now !== undefined && state.fileByPath(now)?.versionId === newest.version_id;
+    if (!landed) this.off.add(change.file_id);
+    context.host.log(
+      `pull decision=${landed ? "caught_up" : "replayed reason=" + reason} file=${change.file_id} versions=${run.length} ` +
+        `seq=${change.seq} through=${newest.seq} duration_ms=${context.now() - started}`,
+    );
+    return landed;
+  }
+
+  /** An edit of the note at `path` this device may write, by its opened manifest. */
+  private async ordinary(change: ChangeRecord, path: string): Promise<boolean> {
+    const { context } = this;
+    if (change.device_id === context.deviceId || change.bytes > this.largest ||
+      !admit(context.state.data.policy, context.state.localBytes(), change.bytes).ok) return false;
+    // A manifest that does not open is refused in its own turn, which says why.
+    const entry = await decodeRecordManifest(context, change).catch(() => null);
+    return entry?.v === 1 && !entry.deleted && entry.path === path && entry.answer !== true && entry.migration_origin === undefined;
+  }
+}
+
+/**
+ * The page as its chunks will be asked for (`Prefetch`): where a run of edits
+ * starts, the version it ends in (`CatchUp`), and none between. By the parents
+ * the frames name, so a wrong guess costs a GET. An edit something other than
+ * an edit follows is one that lands.
+ */
+export function upcoming(changes: readonly ChangeRecord[]): ChangeRecord[] {
+  const ends = new Map<string, ChangeRecord>();
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const change = changes[i] as ChangeRecord;
+    const end = ends.get(change.version_id) ?? change;
+    ends.set(change.version_id, end);
+    if (!change.deleted) for (const parent of change.parents) if (!ends.has(parent)) ends.set(parent, end);
+  }
+  return [...new Set(changes.map((change) => ends.get(change.version_id) as ChangeRecord))];
+}
+
 /** Assemble a whole file in memory. Only used for merge inputs, which are single-chunk. */
 export async function assembleBytes(context: SyncContext, manifest: Manifest): Promise<Bytes> {
   const parts: Bytes[] = [];
@@ -1311,9 +1436,10 @@ async function deletionOwed(context: SyncContext, change: ChangeRecord): Promise
 }
 
 /**
- * Apply one change-feed record.
+ * Apply one change-feed record. `from` is a version it is proven to descend
+ * from, across versions this device did not apply (`CatchUp`).
  */
-export async function applyChange(context: SyncContext, change: ChangeRecord, known?: FileRecord): Promise<ApplyResult> {
+export async function applyChange(context: SyncContext, change: ChangeRecord, known?: FileRecord, from?: string): Promise<ApplyResult> {
   // The owner-only domain map rides the same feed under a reserved file id
   // (`domainmap.ts`). It is not a vault file: it has no path, it is sealed
   // under `K_map` rather than a manifest key, and the engine already read it
@@ -1374,6 +1500,10 @@ export async function applyChange(context: SyncContext, change: ChangeRecord, kn
       context.host.log(`pull path_class=file decision=skipped reason=left_selection file=${change.file_id} seq=${change.seq}`);
       return "skipped";
     }
+    if (context.catchUp?.covers(change) === true) {
+      context.host.log(`pull decision=skipped reason=caught_up file=${change.file_id} seq=${change.seq}`);
+      return "skipped";
+    }
     const entry = decoded ?? await decodeRecordManifest(context, change);
     // NOTHING INTO A VAULT OF ITS OWN, AND NOTHING OUT OF ONE (issue #180):
     // that vault would publish the write again one level deeper. Asked of
@@ -1396,7 +1526,7 @@ export async function applyChange(context: SyncContext, change: ChangeRecord, kn
     if ((await context.host.inNestedVault(entry.path)) || (kept !== undefined && (await context.host.inNestedVault(kept)))) {
       throw new VaultPathError("nested_vault");
     }
-    const applied = await applyVersion(context, change, entry, known).catch((error: unknown) => {
+    const applied = await applyVersion(context, change, entry, known, from).catch((error: unknown) => {
       if (error instanceof EditorBusy) throw new Unwritable(entry.path, "active_editor");
       // A write THIS device's disk refused, or a chunk the server does not
       // hold: a fact about this one record, named with the path it was for,
@@ -1987,7 +2117,7 @@ async function reconciliationGraph(context: SyncContext, change: ChangeRecord, l
   return file;
 }
 
-async function applyVersion(context: SyncContext, change: ChangeRecord, entry: Manifest | FolderManifest | PauseManifest, known?: FileRecord): Promise<ApplyResult> {
+async function applyVersion(context: SyncContext, change: ChangeRecord, entry: Manifest | FolderManifest | PauseManifest, known?: FileRecord, from?: string): Promise<ApplyResult> {
   if (entry.v === 3) return await applyPause(context, change, entry);
   if (entry.v === 2) return await applyFolder(context, change, entry);
   const manifest = entry;
@@ -2200,7 +2330,7 @@ async function applyVersion(context: SyncContext, change: ChangeRecord, entry: M
     return "remote_only";
   }
 
-  if (local && !change.parents.includes(local.versionId)) {
+  if (local && local.versionId !== from && !change.parents.includes(local.versionId)) {
     // Not our child by its parent list -- so ask the graph what it is. Three
     // answers: a version our own already reaches is one this device has
     // incorporated (its own merge, or a head it resolved), a version that

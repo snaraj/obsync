@@ -1,0 +1,13 @@
+# M4274: a run takes a version the background lane should download
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1017,8 +1017,7 @@
+   /** An edit of the note at `path` this device may write, by its opened manifest. */
+   private async ordinary(change: ChangeRecord, path: string): Promise<boolean> {
+     const { context } = this;
+-    if (change.device_id === context.deviceId || change.bytes > this.largest ||
+-      !admit(context.state.data.policy, context.state.localBytes(), change.bytes).ok) return false;
++    if (change.device_id === context.deviceId || !admit(context.state.data.policy, context.state.localBytes(), change.bytes).ok) return false;
+     // A manifest that does not open is refused in its own turn, which says why.
+     const entry = await decodeRecordManifest(context, change).catch(() => null);
+     return entry?.v === 1 && !entry.deleted && entry.path === path && entry.answer !== true && entry.migration_origin === undefined;

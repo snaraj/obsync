@@ -77,7 +77,7 @@ import { State, UNVERIFIED_LANDING, isPushed } from "../state";
 import { ApiError, ChangeRecord, ChangesPage, EDGE_REQUIRED, FileRecord, INTERACTIVE_MS, MAX_WAIT_SECONDS, NOT_OBSYNC, RESTART_CODES, SessionEnded, Transport, certificateRefusal } from "../transport";
 import { VaultPathError, errorText, caseOnly, vaultPathRefusal } from "../vaultPath";
 import { SyncFolders, inFolderScope, inSyncScope, movedSelection, selectionAfterRename } from "../syncScope";
-import { ANSWER_MS, ApplyResult, answerOf, announceCopies, decodeRecordManifest, droppedWrite, EDITING_WINDOW_MS, HeldNote, Prefetch, Unwritable, applyChange, heldNotes, publishHeld, restoreRecorded, resumePaused, sameChunks, settleBeside, stage, unwritableText, yieldName } from "./pull";
+import { ANSWER_MS, ApplyResult, CatchUp, answerOf, announceCopies, decodeRecordManifest, droppedWrite, EDITING_WINDOW_MS, HeldNote, Prefetch, Unwritable, applyChange, heldNotes, publishHeld, restoreRecorded, resumePaused, sameChunks, settleBeside, stage, unwritableText, upcoming, yieldName } from "./pull";
 import { publishPause } from "./pause";
 import { PathGone, carryPost, pushDelete, pushFile, pushFolder, pushFolderDelete, sidDigest } from "./push";
 import { ChunkRepair, REPAIR_BATCH_SIDS, REPAIR_SCAN_MS, REPAIR_TICK_MS, REPAIR_WALK_MS } from "./repair";
@@ -488,6 +488,8 @@ export interface SyncContext {
    * `Prefetch`, issue #194); `null` between pages and where no engine runs.
    */
   ahead?: Prefetch | null;
+  /** Which of the page's edits another one of it stands for (`pull.ts`, `CatchUp`). */
+  catchUp?: CatchUp | null;
   /**
    * File ids the feed is expected to find already here, byte for byte: the
    * notes of other devices whose names a held local note occupies (`holding`),
@@ -3356,6 +3358,7 @@ export class SyncEngine {
     // What a stalled feed names (`watchFeed`): past the lane's decision, writing.
     if (this.step !== null) this.step = { ...this.step, name: "apply", since: this.nowFn() };
     try {
+      if (await context.catchUp?.apply(change) === true) return "applied";
       result = await applyChange(context, change);
     } catch (error) {
       this.park(context, change.file_id, error);
@@ -3838,7 +3841,8 @@ export class SyncEngine {
     this.pace();
     if (this.pulls > 0 && (this.holder !== null || this.behind > 0)) this.status(this.resting());
     await this.exclusive("page", async () => {
-      context.ahead = new Prefetch(context, page.changes);
+      context.ahead = new Prefetch(context, upcoming(page.changes));
+      context.catchUp = new CatchUp(context, page.changes, LARGE_APPLY_BYTES);
       context.host.pass?.(true);
       try {
         for (const change of page.changes) {
@@ -3866,6 +3870,7 @@ export class SyncEngine {
         this.pulls = 0;
         this.step = null;
         context.ahead = null;
+        context.catchUp = null;
         context.host.pass?.(false);
       }
     });

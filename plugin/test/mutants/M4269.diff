@@ -1,0 +1,12 @@
+# M4269: a run reaches past a live fork
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -986,7 +986,7 @@
+         // The other side of a fork is judged in its own turn. One a later
+         // version closed is no more there than a frame the feed skips, so the
+         // run goes on past it; one still a head is a fork to settle first.
+-        if (!entry.deleted && entry.device_id !== context.deviceId && entry.heads.length > 0 && !entry.heads.includes(entry.version_id)) continue;
++        if (!entry.deleted && entry.device_id !== context.deviceId && entry.heads.length > 0) continue;
+         break;
+       }
+       if (!(await this.ordinary(entry, path))) break;

@@ -1,0 +1,12 @@
+# M4290: the feed takes no runs
+--- a/plugin/src/sync/engine.ts
++++ b/plugin/src/sync/engine.ts
+@@ -3358,7 +3358,7 @@
+     // What a stalled feed names (`watchFeed`): past the lane's decision, writing.
+     if (this.step !== null) this.step = { ...this.step, name: "apply", since: this.nowFn() };
+     try {
+-      if (await context.catchUp?.apply(change) === true) return "applied";
++      
+       result = await applyChange(context, change);
+     } catch (error) {
+       this.park(context, change.file_id, error);

@@ -5,6 +5,12 @@ Keep a Changelog; versions follow SemVer. Every artifact-classified merge
 advances exactly one SemVer step -- one patch, one minor, or one major
 (AGENTS.md, requirement 10).
 
+## 1.1.13 - 2026-12-25
+
+### Changed
+
+- A device that was away catches up much faster on notes that were edited many times meanwhile. It downloads and writes the newest of a note's edits it has been sent, instead of every version between, one by one. A deletion, a move, edits made on this device and edits two devices made at once are handled as before; if the newest edit cannot be written, the versions before it are applied one by one, as before.
+
 ## 1.1.12 - 2026-11-02
 
 ### Fixed

@@ -1,0 +1,13 @@
+# M4283: a lost connection during a run is taken for a version that will not land
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1001,8 +1001,7 @@
+     try {
+       await applyChange(context, newest, undefined, held);
+     } catch (error) {
+-      if (!(error instanceof Unwritable)) throw error;
+-      reason = error.reason;
++      if (error instanceof Unwritable) reason = error.reason;
+     }
+     const now = state.pathByFileId(change.file_id);
+     const landed = now !== undefined && state.fileByPath(now)?.versionId === newest.version_id;

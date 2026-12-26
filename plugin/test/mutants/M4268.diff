@@ -1,0 +1,12 @@
+# M4268: a note edited here starts a run
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -977,7 +977,7 @@
+       this.passed.add(entry.version_id);
+       for (const parent of entry.parents) behind.add(parent);
+     }
+-    if (this.covers(change) || !change.parents.includes(held) || (await competing(context, path, change.file_id)) !== null) return false;
++    if (this.covers(change) || !change.parents.includes(held)) return false;
+     const started = context.now();
+     const run: ChangeRecord[] = [];
+     let last = held;

@@ -35,6 +35,11 @@ cancelled or skipped leaf blocks the gate and publication.
 Newest first. Each record identifies its build and separates what was
 observed from what was still outstanding.
 
+- [2026-12-25 catch-up speed](2026-12-25-catch-up-speed.md): a harness on one
+  macOS laptop, not the Obsidian app. Catching up on 20 notes edited 100 times
+  each: median 27.49 s on 1.1.12 and 0.89 s with 1.1.13's run rule, every run
+  listed. The author's own runs, not reproduced by anyone else; the desktop and
+  phone journeys remain open.
 - [2026-11-02 phone, 1.1.11 and 1.1.12](2026-11-02-phone-1.1.12.md): the owner's
   iPhone, removed by the encryption upgrade, pairs again. On 1.1.11 it was asked
   to upload 149 notes the server held, and cancelled (#376). On 1.1.12 it

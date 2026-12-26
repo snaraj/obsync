@@ -1,0 +1,12 @@
+# M4287: a version another stands for is applied over it
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1500,7 +1500,7 @@
+       context.host.log(`pull path_class=file decision=skipped reason=left_selection file=${change.file_id} seq=${change.seq}`);
+       return "skipped";
+     }
+-    if (context.catchUp?.covers(change) === true) {
++    if (false) {
+       context.host.log(`pull decision=skipped reason=caught_up file=${change.file_id} seq=${change.seq}`);
+       return "skipped";
+     }

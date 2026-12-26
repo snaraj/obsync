@@ -1,0 +1,12 @@
+# M4282: a run that did not land is tried again at every edit
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -1006,7 +1006,7 @@
+     }
+     const now = state.pathByFileId(change.file_id);
+     const landed = now !== undefined && state.fileByPath(now)?.versionId === newest.version_id;
+-    if (!landed) this.off.add(change.file_id);
++    
+     context.host.log(
+       `pull decision=${landed ? "caught_up" : "replayed reason=" + reason} file=${change.file_id} versions=${run.length} ` +
+         `seq=${change.seq} through=${newest.seq} duration_ms=${context.now() - started}`,

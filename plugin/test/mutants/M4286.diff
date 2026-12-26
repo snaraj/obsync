@@ -1,0 +1,12 @@
+# M4286: the last version of a run is not taken as a descendant of the held one
+--- a/plugin/src/sync/pull.ts
++++ b/plugin/src/sync/pull.ts
+@@ -2330,7 +2330,7 @@
+     return "remote_only";
+   }
+ 
+-  if (local && local.versionId !== from && !change.parents.includes(local.versionId)) {
++  if (local && !change.parents.includes(local.versionId)) {
+     // Not our child by its parent list -- so ask the graph what it is. Three
+     // answers: a version our own already reaches is one this device has
+     // incorporated (its own merge, or a head it resolved), a version that
