@@ -42,7 +42,7 @@ jobs:
       # the job.
       - name: Test the hostile contract suites
         if: ${{ !cancelled() }}
-        run: python3 -B -m unittest discover -s scripts/ci -p 'test_*.py' -v
+        run: python3 -B scripts/ci/run_python_tests.py --verbose
       - name: Enforce the commit identity, trailer, and signature contract
         # `gitleaks git` and `gitleaks dir` both read BLOB content, so commit
         # AUTHOR/COMMITTER identity and message bodies have no coverage from
