@@ -145,7 +145,7 @@ Numbered for citation, repo-scoped, none negotiable in code:
     `VERSION`, the workspace `version` in `Cargo.toml`, chart `version` and
     `appVersion`, `chart/values.yaml` `image.tag` (`vX.Y.Z`),
     root `manifest.json` `version`, and the `CHANGELOG.md` `X.Y.Z` entry.
-    A range confined to root `AGENTS.md`, `README.md`, `.gitignore`,
+    A range confined to root `AGENTS.md`, `README.md`, `.gitignore`, `Makefile`,
     Markdown under `docs/` and the CI and test trees nothing shipped is built
     from (`NO_ARTIFACT_TREES`, `scripts/ci/release_contract.py`) is
     no-artifact and advances nothing. Two verdicts, no flag: any other path
