@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { sandbox } from "./fake.mjs";
+import { checkPublicAsset } from "./public-asset.mjs";
 import { dirname, join } from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -36,6 +37,24 @@ test("the bundler produces the same bytes every time", () => {
   assert.match(first, /main\.js bytes=\d+ sha256=[0-9a-f]{64}/);
   assert.match(first, /manifest\.json bytes=\d+ sha256=[0-9a-f]{64}/);
   assert.match(first, /styles\.css bytes=\d+ sha256=[0-9a-f]{64}/);
+});
+
+test("shipped plugin scripts and styles contain no credential literals", () => {
+  for (const file of ["main.js", "styles.css"]) {
+    checkPublicAsset(file, readFileSync(join(plugin, "dist", file), "utf8"));
+  }
+});
+
+test("public asset refusals locate the line without disclosing its contents", () => {
+  const sentinel = "x".repeat(64);
+  for (const text of [
+    "-----BEGIN " + "PRIVATE KEY-----", "Bearer " + sentinel,
+    "ghp" + "_" + sentinel, `setupToken = "${sentinel}"`, `"device_secret": '${sentinel}'`,
+  ]) {
+    assert.throws(() => checkPublicAsset("fixture", "\n" + text), { message: "fixture:2: possible credential" });
+  }
+  assert.throws(() => checkPublicAsset("fixture", "  "), /empty asset/);
+  checkPublicAsset("fixture", 'const setupToken = readToken();');
 });
 
 test("Obsidian's load path finds the plugin class as the default export", () => {
