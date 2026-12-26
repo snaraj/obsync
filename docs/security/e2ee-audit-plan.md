@@ -142,8 +142,8 @@ or fork detection.
 
 ## 4. Revocation: user choice, encryption always required
 
-The maintainer requested configurability on 2026-10-10. Provide an explicit
-choice at revocation, not a global E2EE-disable switch:
+The revocation policy of 2026-10-10 requires an explicit choice each time
+a device is revoked. Encryption stays mandatory in both modes.
 
 | Action | Required meaning |
 | --- | --- |

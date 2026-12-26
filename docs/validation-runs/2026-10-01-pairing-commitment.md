@@ -1,9 +1,9 @@
 # 2026-10-01 Pairing with a commitment: desktops, an intermediary, an iPhone
 
-Agent-operated, for the user, on the user's computer, with two disposable
-loopback servers and six disposable vaults in isolated Obsidian profiles,
-then a seventh disposable vault on the user's iPhone, driven through iPhone
-Mirroring with the user present. None of the user's own vaults took part.
+An agent used two disposable loopback servers and six disposable vaults
+in isolated Obsidian profiles. A seventh disposable vault ran on a physical
+iPhone through iPhone Mirroring with the operator present. No existing
+vault took part.
 This run validates the pairing repair that answers the review of `c077ac52`
 (finding 1): the code commits to the creator's key, the creator fixes the
 claim before revealing that key, the match code covers both keys, and 1.1.5

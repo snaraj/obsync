@@ -14,15 +14,13 @@ complete reference, and every scenario and journey on this page can be run
 against one. Which platforms have a recorded run, and which are proven only in
 CI so far, is in the [runs index](validation-runs/README.md).
 
-## What readiness means (owner ruling, 2026-09-07)
+## What readiness means
 
-The deployment readiness is judged on is PRIVATE: no public application,
-no public DNS record, no public route. Readiness is real sync between the
-maintainer's own devices -- including OFF-LAN connectivity over a private path --
-together with the authentication, revocation, isolation and recovery checks
-below. **Public reachability is not an acceptance criterion**, and no
-scenario here passes or fails on whether this server can be reached from the
-internet.
+The readiness criteria of 2026-09-07 require a private deployment with
+no public application, public DNS record or public route. Verify sync
+between devices on the LAN and over a private path from outside the LAN.
+Run the authentication, revocation, isolation and recovery checks below.
+**Public reachability is not an acceptance criterion.**
 
 So the private path is validated FIRST: the devices reach the server over the
 LAN, or over a VPN back to it, with a certificate the phone trusts. The
@@ -34,11 +32,10 @@ a publicly trusted certificate are optional conveniences layered on top; each
 is validated only if it is actually deployed, and never as a condition of
 readiness.
 
-**The MVP set (owner ruling, 2026-09-27).** Clients: macOS, Windows, Linux,
-iPhone or iPad, and Android. Reference routes: the Kubernetes chart and Docker
-Compose, the second being the one a stranger can stand up without a cluster.
-"Private" above means no public route; it never means one particular person's
-deployment.
+**MVP platforms and routes (2026-09-27).** Test macOS, Windows, Linux,
+iPhone or iPad, and Android. Use either the Kubernetes chart or Docker
+Compose. Compose works without a cluster. Any deployment meeting the
+private routing requirements above can be used.
 
 ## Install through the production path
 

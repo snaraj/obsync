@@ -35,11 +35,11 @@ cancelled or skipped leaf blocks the gate and publication.
 Newest first. Each record identifies its build and separates what was
 observed from what was still outstanding.
 
-- [2026-11-02 phone, 1.1.11 and 1.1.12](2026-11-02-phone-1.1.12.md): the owner's
-  iPhone, removed by the encryption upgrade, pairs again. On 1.1.11 it was asked
-  to upload 149 notes the server held, and cancelled (#376). On 1.1.12 it
-  paired with no question and reached the desktop's 151 files; the server's
-  listing count was unchanged.
+- [2026-11-02 phone, 1.1.11 and 1.1.12](2026-11-02-phone-1.1.12.md):
+  An iPhone removed by the encryption upgrade prompted an upload of 149
+  existing notes on 1.1.11. Pairing was cancelled (#376). On 1.1.12 the
+  phone paired without that prompt and reached the desktop's 151 files.
+  The server's listing count stayed unchanged.
 - [2026-11-02 1.1.11 train](2026-11-02-train-1.1.11.md): one macOS desktop,
   three vaults. A device removed by a key rotation pairs again with its older
   key kept as history (the 1.1.10 control reproduces the phone's refusal);
@@ -277,7 +277,7 @@ observed from what was still outstanding.
   showed #293 on the way: `synced` over a note still unsent. #294 is proven
   by a server test only. Not attempted: a phone.
 - [2026-09-28 an open note and the stale editor](2026-09-28-open-editor.md):
-  #252 on the user's iPhone, the Android emulator and a macOS desktop. A
+  #252 on a physical iPhone, the Android emulator and a macOS desktop. A
   starved file watcher left an open note stale behind "syncing 1". The first
   fix passed an idle editor both ways and failed when both devices typed at
   once (it read `TextFileView.data`, which follows every keystroke); the fix
