@@ -99,6 +99,13 @@ class TheSuiteRunner(unittest.TestCase):
              "        print('sentinel-exit', flush=True)\n        os._exit(0)\n",
              "sentinel-exit\nRan 1 of 3 tests",
              "DENY: 2 test(s) not reported as run, the first test_sample.Sample.test_a, test_sample.Sample.test_c"),
+            # The combined count alone cannot tell either of these from a good run.
+            ("a worker that leaves before reporting an empty share",
+             "    def test_a(self): pass\nif '--share 1 ' in ' '.join(sys.argv): os._exit(0)\n",
+             "DENY: worker 2 of 2 did not report"),
+            ("a worker that misses a test assigned to another worker",
+             green + "if '--share 0 ' in ' '.join(sys.argv): del Sample.test_b\n",
+             "DENY: worker 1 of 2 discovered a different suite"),
             ("a class that skips in its set-up", green + "    @classmethod\n"
              "    def setUpClass(cls): raise unittest.SkipTest('sentinel')\n",
              "DENY: 2 test(s) not reported as run, the first test_sample.Sample.test_a, test_sample.Sample.test_b"),

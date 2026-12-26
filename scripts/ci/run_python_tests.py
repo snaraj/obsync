@@ -78,8 +78,10 @@ def work(args: argparse.Namespace) -> int:
     # The slowest tests by name (Python 3.12), because one of them bounds the run.
     options = {"verbosity": 2, "durations": 10} if args.verbose else {}
     runner = unittest.TextTestRunner(warnings="default", resultclass=Census, **options)
-    result = runner.run(unittest.TestSuite(discover(args.start)[index::count]))
-    args.report.write_text(json.dumps([result.started, len(result.skipped)]), encoding="utf-8")
+    tests = discover(args.start)
+    inventory = [test.id() for test in tests]
+    result = runner.run(unittest.TestSuite(tests[index::count]))
+    args.report.write_text(json.dumps([inventory, result.started, len(result.skipped)]), encoding="utf-8")
     return 0 if result.wasSuccessful() else 1
 
 
@@ -87,9 +89,11 @@ def run(args: argparse.Namespace, scratch: Path) -> int:
     begun = time.monotonic()
     # git from its own folder. macOS's /usr/bin/git is a launcher that looks git
     # up again on each of the suites' 3,600 calls, which doubles what they cost.
-    git = subprocess.run(["git", "--exec-path"], capture_output=True, text=True, check=True).stdout.strip()
-    # What a killed test leaves in its temp folder goes with this run's folder.
-    environment = {**os.environ, "TMPDIR": str(scratch), "PATH": f"{git}{os.pathsep}{os.environ['PATH']}"}
+    # The launcher can leave xcrun_db in TMPDIR. Keep that inside this run too.
+    environment = {**os.environ, "TMPDIR": str(scratch)}
+    git = subprocess.run(["git", "--exec-path"], env=environment, capture_output=True,
+                         text=True, check=True).stdout.strip()
+    environment["PATH"] = f"{git}{os.pathsep}{os.environ['PATH']}"
     workers, ran, skipped, refusals = [], Counter(), 0, []
     try:
         for index in range(args.workers):
@@ -99,17 +103,22 @@ def run(args: argparse.Namespace, scratch: Path) -> int:
                      "--budget", str(args.budget), "--share", str(index), str(args.workers),
                      "--report", str(scratch / f"{index}.json"), *["--verbose"] * args.verbose],
                     stdout=log, stderr=subprocess.STDOUT, env=environment))
-        expected = Counter(test.id() for test in discover(args.start))
+        inventory = [test.id() for test in discover(args.start)]
+        expected = Counter(inventory)
         for index, worker in enumerate(workers):
             code, report = worker.wait(), scratch / f"{index}.json"
             if args.verbose or code or not report.exists():
                 sys.stdout.write((scratch / f"{index}.log").read_text(encoding="utf-8", errors="replace"))
             if code:
                 refusals.append(f"worker {index + 1} of {args.workers} exited {code}")
-            if report.exists():
-                started, skips = json.loads(report.read_text(encoding="utf-8"))
-                ran.update(started)
-                skipped += skips
+            if not report.exists():
+                refusals.append(f"worker {index + 1} of {args.workers} did not report")
+                continue
+            found, started, skips = json.loads(report.read_text(encoding="utf-8"))
+            if found != inventory:
+                refusals.append(f"worker {index + 1} of {args.workers} discovered a different suite")
+            ran.update(started)
+            skipped += skips
     finally:
         for worker in workers:
             worker.terminate()  # does nothing to one that has already exited
