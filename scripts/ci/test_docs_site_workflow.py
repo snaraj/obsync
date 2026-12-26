@@ -615,22 +615,25 @@ class MutatedSourcesAreRefused(unittest.TestCase):
 
     def test_widening_the_deploy_condition_to_any_branch_is_refused(self):
         found = self.mutate_workflow(
-            "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n",
-            "    if: github.event_name == 'push'\n",
+            f"\n    if: {DEPLOY_CONDITION}\n",
+            f"\n    if: {PUSH_CONDITION}\n",
         )
+        self.kills(found, f"the `{DEPLOY_JOB}` job is conditioned on")
         self.kills(found, MAIN_CONDITION)
 
     def test_turning_the_deploy_condition_into_a_disjunction_is_refused(self):
         # The review's surviving mutant: `push || main` keeps both substrings
         # and deploys every push to every branch.
-        for label in (f"the `{DEPLOY_JOB}` job", f"the `{UPLOAD_ACTION}` step"):
+        for label, prefix in (
+            (f"the `{DEPLOY_JOB}` job", "\n    if: "),
+            (f"the `{UPLOAD_ACTION}` step", "\n        if: "),
+        ):
             with self.subTest(where=label):
-                self.setUp()
                 found = self.mutate_workflow(
-                    f"if: {PUSH_CONDITION} && {MAIN_CONDITION}",
-                    f"if: {PUSH_CONDITION} || {MAIN_CONDITION}",
+                    f"{prefix}{DEPLOY_CONDITION}\n",
+                    f"{prefix}{PUSH_CONDITION} || {MAIN_CONDITION}\n",
                 )
-                self.kills(found, "is conditioned on")
+                self.kills(found, f"{label} is conditioned on")
 
     def test_deleting_the_upload_condition_is_refused(self):
         found = self.mutate_workflow(
