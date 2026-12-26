@@ -28,16 +28,12 @@ point into the same operations. Keep `obsyncd` as the server and offline recover
 program. An agent should need the installed help and schemas, not source code,
 private runbooks, guessed flags or a particular model vendor.
 
-The [owner-agreed release trains](../release-trains.md) continue the v1.1.x
-sequence: CLI core in **1.1.6**, measured sync in **1.1.7**, pairing/phone proof
-in **1.1.8**, management and MCP in **1.1.9**, and deferred capabilities in
-**1.1.10**. Milestones are named for those versions. Every artifact PR takes
-exactly one permitted SemVer step from protected main, and all work promised
-for that version is composed before its merge. Internal work packages below
-are implementation boundaries; they do not authorize separate partial releases.
-Only one artifact PR is open at a time. Documentation-only changes advance no
-locks. The usual three-PR budget may rise to four only when it blocks the
-management-auth design or co-editing design PR.
+Use the [owner-agreed release plan](../release-trains.md) for milestone
+assignments and the root `AGENTS.md` for parallel work.
+Each artifact PR advances exactly one permitted SemVer step from protected
+main. Compose and validate the agreed CLI release in one artifact PR. The
+work packages below do not authorize partial releases. Documentation-only
+changes leave all version locks unchanged.
 
 Current scope: offline discovery/schema/context/doctor and verified installation; scoped management login/status; native desktop existing-server setup,
 mobile handoff and device lifecycle; local stdio MCP **observe**; resulting-state
