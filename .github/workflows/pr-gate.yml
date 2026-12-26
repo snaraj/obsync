@@ -495,10 +495,18 @@ jobs:
           overwrite: true
           retention-days: 1
 
+  # Both calls keep the desktop check names required by the publisher.
+  # Only the native journeys depend on the proved server image.
+  desktop-plugin:
+    name: custody
+    uses: ./.github/workflows/desktop-plugin.yml
+    permissions:
+      contents: read
+
   custody:
     name: custody
     needs: container
-    uses: ./.github/workflows/desktop-matrix.yml
+    uses: ./.github/workflows/desktop-native.yml
     with:
       image-amd64: ${{ needs.container.outputs.image }}
     permissions:
@@ -555,7 +563,7 @@ jobs:
     # accepted for the five image-exercising jobs alone, and only when
     # `changes` classified the range documentation-only.
     if: always()
-    needs: [security, application, mobile-harness, chart, container, changes, custody, image-arm64, arch, proxy, compose, helm]
+    needs: [security, application, mobile-harness, chart, container, changes, desktop-plugin, custody, image-arm64, arch, proxy, compose, helm]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -568,6 +576,7 @@ jobs:
           CHART: ${{ needs.chart.result }}
           CONTAINER: ${{ needs.container.result }}
           CHANGES: ${{ needs.changes.result }}
+          DESKTOP_PLUGIN: ${{ needs.desktop-plugin.result }}
           CUSTODY: ${{ needs.custody.result }}
           IMAGE_ARM64: ${{ needs.image-arm64.result }}
           ARCH: ${{ needs.arch.result }}
@@ -579,7 +588,8 @@ jobs:
           set -euo pipefail
           failed=0
           for entry in "security=${SECURITY}" "application=${APPLICATION}" "mobile-harness=${MOBILE_HARNESS}" \
-            "chart=${CHART}" "container=${CONTAINER}" "changes=${CHANGES}" "custody=${CUSTODY}" \
+            "chart=${CHART}" "container=${CONTAINER}" "changes=${CHANGES}" \
+            "desktop-plugin=${DESKTOP_PLUGIN}" "custody=${CUSTODY}" \
             "image-arm64=${IMAGE_ARM64}" "arch=${ARCH}" "proxy=${PROXY}" "compose=${COMPOSE}" "helm=${HELM}"; do
             printf '%-14s %s\n' "${entry%%=*}" "${entry#*=}"
             case "${entry}" in

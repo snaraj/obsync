@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install-keyring -- GNOME Keyring, from pinned packages, for the keyring case
-# of the Linux desktop leg (.github/workflows/desktop-matrix.yml).
+# of the Linux desktop leg (.github/workflows/desktop-native.yml).
 #
 # WHY. The docs (#217) say what obsync's keys do on Linux with a keyring and
 # without one. The runner as it comes is the case without; this installs the

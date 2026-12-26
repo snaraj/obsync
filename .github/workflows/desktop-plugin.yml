@@ -1,0 +1,44 @@
+name: Desktop plugin tests
+
+# These tests need the checkout and Node. They exercise NTFS and APFS
+# independently of the server image and the native Obsidian journeys.
+on:
+  workflow_call:
+
+permissions: {}
+
+concurrency:
+  group: desktop-plugin-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  plugin-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: plugin
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up the pinned Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.13.0'
+          check-latest: false
+      - name: Install, build and test the plugin
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = "v26.13.0"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm test

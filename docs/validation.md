@@ -222,7 +222,7 @@ request.
 Docker Compose is the no-provider route: it needs no account with anybody
 and nothing reachable from the internet. Both routes' serving paths are
 re-proven on every pull request by a synthetic client; neither of those CI
-jobs drives the real plugin or a real device. `.github/workflows/desktop-matrix.yml`
+jobs drives the real plugin or a real device. `.github/workflows/desktop-native.yml`
 does drive the real plugin, inside the official Obsidian desktop app on Linux,
 macOS and Windows, on every PR and main push through the required gate, and
 weekly: setup, pairing, notes both

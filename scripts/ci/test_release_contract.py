@@ -1725,14 +1725,14 @@ class TheRequiredCheckSetMatchesTheWorkflows(unittest.TestCase):
         # The publisher authorizes against this inventory, so a job renamed or
         # added in pr-gate.yml or in a workflow it calls, without updating the
         # contract, must fail HERE rather than at the next release.
-        rendered = set()
+        rendered = []
         for caller, job in workflow("pr-gate.yml")["jobs"].items():
             if "uses" not in job:
-                rendered.add(caller)
+                rendered.extend(self.rendered(caller, job))
                 continue
             for job_id, called in workflow(Path(job["uses"]).name)["jobs"].items():
-                rendered.update(f"{job.get('name', caller)} / {name}" for name in self.rendered(job_id, called))
-        self.assertEqual(rendered, set(contract.EXPECTED_MAIN_JOBS))
+                rendered.extend(f"{job.get('name', caller)} / {name}" for name in self.rendered(job_id, called))
+        self.assertCountEqual(rendered, contract.EXPECTED_MAIN_JOBS.keys())
         self.assertEqual(set(contract.EXPECTED_MAIN_JOBS.values()), {"success"})
         self.assertEqual(len(contract.EXPECTED_MAIN_JOBS), len(contract.EXPECTED_GATE_JOBS)
                          + len(contract.EXPECTED_CUSTODY_JOBS) + len(contract.EXPECTED_AGGREGATED_JOBS))
@@ -1760,32 +1760,80 @@ class TheRequiredCheckSetMatchesTheWorkflows(unittest.TestCase):
 class TheDesktopCustodyIsARequiredGateJob(unittest.TestCase):
     def test_custody_calls_this_commits_desktop_workflow_without_bypass(self):
         gate = workflow("pr-gate.yml")
-        self.assertEqual(set(gate["on"]), {"pull_request", "push", "workflow_dispatch"})
-        self.assertEqual(gate["on"]["push"]["branches"], ["main"])
+        self.assertEqual(gate["on"], {
+            "pull_request": None, "push": {"branches": ["main"]}, "workflow_dispatch": None,
+        })
         self.assertIn("custody", gate["jobs"], "custody must be declared")
         self.assertEqual(gate["jobs"]["custody"], {
-            "name": "custody", "needs": "container", "uses": "./.github/workflows/desktop-matrix.yml",
+            "name": "custody", "needs": "container", "uses": "./.github/workflows/desktop-native.yml",
             "with": {"image-amd64": "${{ needs.container.outputs.image }}"},
             "permissions": {"contents": "read"},
         }, "custody must call the exact-commit workflow without skips or extra authority")
-        desktop = workflow("desktop-matrix.yml")
-        self.assertEqual(set(desktop["on"]), {"workflow_call", "workflow_dispatch", "schedule"})
+        desktop = workflow("desktop-native.yml")
+        self.assertEqual(set(desktop["on"]), {"workflow_call"})
         self.assertEqual(desktop["on"]["workflow_call"], {"inputs": {"image-amd64": {
             "description": "ID of the image pr-gate's container job built and proved",
             "type": "string", "required": True}}},
             "custody takes the proved image's ID and nothing else: no bypass input, no secret")
-        self.assertEqual(desktop["permissions"], {})
-        self.assertNotEqual(gate["concurrency"]["group"], desktop["concurrency"]["group"])
         self.assertEqual(set(desktop["jobs"]), {
-            "obsidian-linux", "obsidian-macos", "static-binary", "obsidian-windows", "plugin-tests",
+            "obsidian-linux", "obsidian-macos", "static-binary", "obsidian-windows",
         })
-        for job in desktop["jobs"].values():
-            self.assertNotIn("if", job)
-            self.assertNotIn("continue-on-error", job)
-            self.assertEqual(job["permissions"], {"contents": "read"})
+        plugin = workflow("desktop-plugin.yml")
+        self.assertEqual(plugin["on"], {"workflow_call": None})
+        self.assertEqual(set(plugin["jobs"]), {"plugin-tests"})
+        for matrix in (desktop, plugin):
+            self.assertEqual(matrix["permissions"], {})
+            for job in matrix["jobs"].values():
+                self.assertNotIn("if", job)
+                self.assertNotIn("continue-on-error", job)
+                self.assertEqual(job["permissions"], {"contents": "read"})
+
+    def test_standalone_and_gate_call_the_same_two_desktop_workflows(self):
+        gate = workflow("pr-gate.yml")
+        standalone = workflow("desktop-matrix.yml")
+        self.assertEqual(standalone["on"], {
+            "workflow_call": workflow("desktop-native.yml")["on"]["workflow_call"],
+            "schedule": [{"cron": "53 4 * * 1"}], "workflow_dispatch": None,
+        })
+        self.assertEqual(standalone["permissions"], {})
+        native = gate["jobs"]["custody"]
+        plugin = gate["jobs"]["desktop-plugin"]
+        self.assertEqual(plugin, {
+            "name": "custody", "uses": "./.github/workflows/desktop-plugin.yml",
+            "permissions": {"contents": "read"},
+        }, "plugin checks must start without an image, an extra dependency or a skip")
+        self.assertEqual(standalone["jobs"], {
+            "custody": {"uses": native["uses"], "with": {"image-amd64": "${{ inputs.image-amd64 }}"},
+                        "permissions": {"contents": "read"}},
+            "desktop-plugin": {"uses": plugin["uses"], "permissions": {"contents": "read"}},
+        })
+        callers = [gate, standalone, workflow("desktop-native.yml"), workflow("desktop-plugin.yml")]
+        self.assertEqual(len({w["concurrency"]["group"] for w in callers}), len(callers),
+                         "a caller or sibling must not cancel another workflow in this run")
+
+    def test_plugin_suite_runs_on_both_desktops(self):
+        job = workflow("desktop-plugin.yml")["jobs"]["plugin-tests"]
+        self.assertEqual(job["strategy"], {"fail-fast": False, "matrix": {"runner": ["windows-2025", "macos-15"]}})
+        self.assertEqual(job["runs-on"], "${{ matrix.runner }}")
+        self.assertEqual(job["defaults"]["run"], {"shell": "bash", "working-directory": "plugin"})
+        steps = job["steps"]
+        checkout, = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
+        setup, = [s for s in steps if s.get("uses", "").startswith("actions/setup-node@")]
+        suite, = [s for s in steps if "npm test" in s.get("run", "")]
+        self.assertEqual(checkout["with"], {"persist-credentials": False})
+        self.assertLess(steps.index(checkout), steps.index(setup))
+        self.assertLess(steps.index(setup), steps.index(suite))
+        for step in (checkout, setup, suite):
+            self.assertNotIn("if", step)
+            self.assertNotIn("continue-on-error", step)
+        version = setup["with"]["node-version"]
+        self.assertEqual([line.lstrip() for line in suite["run"].splitlines()], [
+            "set -euo pipefail", f'test "$(node --version)" = "v{version}"',
+            "npm ci --ignore-scripts --no-audit --no-fund", "npm run build", "npm test",
+        ])
 
     def test_each_native_entry_runs_and_keeps_its_custody_mode(self):
-        jobs = workflow("desktop-matrix.yml")["jobs"]
+        jobs = workflow("desktop-native.yml")["jobs"]
         self.assertEqual(jobs["obsidian-linux"]["strategy"]["matrix"]["keyring"], ["none", "gnome-keyring"])
         self.assertEqual(jobs["obsidian-linux"]["env"]["OBSYNC_E2E_KEYRING"], "${{ matrix.keyring }}")
         for job_id, command, mode in (
@@ -1819,6 +1867,7 @@ class TheDesktopCustodyIsARequiredGateJob(unittest.TestCase):
             self.assertEqual(len(names), 1)
             variables[job] = names[0]
         self.assertIn("custody", variables, "aggregate must consume custody result")
+        self.assertIn("desktop-plugin", variables, "aggregate must consume both plugin checks")
         env = {"PATH": "/usr/bin:/bin", **{name: "success" for name in variables.values()}}
         def execute(values):
             return subprocess.run(["/bin/bash", "-c", step["run"]], env=values,
@@ -1847,7 +1896,7 @@ class TheDesktopCustodyIsARequiredGateJob(unittest.TestCase):
 
 
 class TheCalledEndToEndWorkflowsTakeTheGateImages(unittest.TestCase):
-    """Every workflow pr-gate calls takes the images its run proved, and nothing else."""
+    """Image consumers take only the proved images. Plugin checks take no inputs."""
 
     SKIPPABLE = {"image-arm64", "arch", "proxy", "compose", "helm"}
 
@@ -1856,16 +1905,20 @@ class TheCalledEndToEndWorkflowsTakeTheGateImages(unittest.TestCase):
         sources = {"image-amd64": "${{ needs.container.outputs.image }}",
                    "image-arm64": "${{ needs.image-arm64.outputs.image }}"}
         called = {caller: job for caller, job in jobs.items() if "uses" in job}
-        self.assertEqual(set(called), {"custody", "arch", "proxy", "compose", "helm"})
+        self.assertEqual(set(called), {"custody", "desktop-plugin", "arch", "proxy", "compose", "helm"})
         for caller, job in called.items():
             with self.subTest(caller=caller):
                 self.assertEqual(job["permissions"], {"contents": "read"})
                 self.assertNotIn("secrets", job)
                 inputs = workflow(Path(job["uses"]).name)["on"]["workflow_call"]
-                self.assertEqual(set(inputs), {"inputs"}, "no secrets reach a called workflow")
-                self.assertEqual(job["with"], {name: sources[name] for name in inputs["inputs"]})
-                for spec in inputs["inputs"].values():
-                    self.assertEqual((spec["type"], spec["required"]), ("string", True))
+                if caller == "desktop-plugin":
+                    self.assertIsNone(inputs)
+                    self.assertNotIn("with", job)
+                else:
+                    self.assertEqual(set(inputs), {"inputs"}, "no secrets reach a called workflow")
+                    self.assertEqual(job["with"], {name: sources[name] for name in inputs["inputs"]})
+                    for spec in inputs["inputs"].values():
+                        self.assertEqual((spec["type"], spec["required"]), ("string", True))
                 for job_id, leaf in workflow(Path(job["uses"]).name)["jobs"].items():
                     self.assertNotIn("if", leaf, f"{caller} / {job_id} can be conditioned out")
                     self.assertNotIn("continue-on-error", leaf)

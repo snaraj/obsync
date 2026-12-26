@@ -9,7 +9,7 @@ from miniyaml import loads
 
 class ObsidianEvidence(unittest.TestCase):
     def test_macos_job_requires_native_encrypted_restart(self):
-        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/desktop-matrix.yml'
+        workflow = Path(__file__).resolve().parents[2] / '.github/workflows/desktop-native.yml'
         document, = loads(workflow.read_text())
         job = document['jobs']['obsidian-macos']
         self.assertEqual(job['runs-on'], 'macos-15')
