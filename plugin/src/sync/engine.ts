@@ -3522,7 +3522,12 @@ export class SyncEngine {
         delete paused[id];
         let outcome: string;
         try {
-          if (entry.remote === true && context.state.pathByFileId(id) !== undefined && await context.host.stat(entry.path) !== null) {
+          // Older clients could save a peer hold during a rename. The old
+          // path may now belong to a different note. Follow the held ID.
+          const tracked = context.state.pathByFileId(id);
+          if (entry.remote === true && tracked !== undefined) entry.path = tracked;
+          if (entry.remote === true && tracked !== undefined && await context.host.stat(tracked) !== null) {
+            if (context.state.fileByPath(tracked)?.fileId !== id) throw new Error("held_note_moved");
             // The peer held our note before applying anything. Preserve the
             // local editor's newest text as the next head, even if its last
             // keystrokes were saved after the pause arrived.

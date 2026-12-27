@@ -1439,9 +1439,13 @@ export async function applyChange(context: SyncContext, change: ChangeRecord, kn
 
 // A merge from an upload and a pause from the feed meet by file ID, even
 // across a rename. A leading slash cannot collide with a relative vault path.
-// Reserve this turn only inside the merge's path queue: a staged writer still
-// waiting on an upload can be aborted, an issued commit needs its receipt.
+// Never wait on the path queue inside this turn. An issued move or commit
+// needs its receipt, but a writer still waiting on an upload can be aborted.
 const pauseTurn = (fileId: string): string => `/pause/${fileId}`;
+
+function requireRunningMerge(context: SyncContext): void {
+  if (context.signal?.aborted) throw new ApiError(0, "cancelled", "sync stopped on this device");
+}
 
 /** A current encrypted pause holds the target on every updated device. */
 async function applyPause(context: SyncContext, change: ChangeRecord, manifest: PauseManifest): Promise<ApplyResult> {
@@ -3177,6 +3181,7 @@ async function resolve(
     const head = file.heads.includes(localVersionId) && (localVersionId < change.version_id ||
       !keepsOwnHistory(file.versions, localVersionId, change.version_id)) ? localVersionId : change.version_id;
     if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
+    requireRunningMerge(context);
     if (held) context.state.setFile(localPath, { ...held, versionId: head, ts: head === localVersionId ? held.ts : change.ts });
     await context.state.save();
     context.host.log(
@@ -3207,19 +3212,21 @@ async function resolve(
       closingAllowed(context, change, localPath, theirManifest.path === here)
     ) {
       const base = baseId === null ? undefined : (await manifestOf(context, file, change, baseId).catch(() => null))?.path;
-      const target = settledName(context, change, base, here, theirManifest.path);
-      const prepared = await prepareMerge(context, target, mine, held.mtime);
+      const prepared = await prepareMerge(context, here, mine, held.mtime, context.signal);
       const closed = await serialPublication(context, pauseTurn(change.file_id), async () => {
         const current = context.state.fileByPath(localPath);
         if (context.state.data.paused[change.file_id] !== undefined ||
           current?.fileId !== change.file_id || current.versionId !== head) return false;
+        requireRunningMerge(context);
+        const target = settledName(context, change, base, here, theirManifest.path);
         const at = await takeName(context, change, localPath, target);
+        requireRunningMerge(context);
         await postMerged(context, change, at, target, localVersionId, mine, held.mtime,
-          { ...prepared, parents: [...file.heads].sort() });
-        return true;
+          { ...prepared, manifest: { ...prepared.manifest, path: target }, parents: [...file.heads].sort() });
+        return target;
       });
-      if (!closed) return "skipped";
-      await retireLostFolders(context, base, target, target === here ? theirManifest.path : here);
+      if (closed === false) return "skipped";
+      await retireLostFolders(context, base, closed, closed === here ? theirManifest.path : here);
       context.host.log(
         `pull decision=resolved reason=identical_heads file=${change.file_id} seq=${change.seq}`,
       );
@@ -3393,8 +3400,25 @@ async function resolve(
         // took. Posted under this device's own name, it renamed the note back
         // on the device that had moved it. The note goes there first, so the
         // merged text is written where it is published.
-        const target = settledName(context, change, baseManifest.path, here, theirManifest.path);
-        localPath = await takeName(context, change, localPath, target);
+        let target = here;
+        if (here !== theirManifest.path || localPath !== here) {
+          // A pause queued during a move must record the new path. Release the
+          // file turn before staging or waiting for the destination's upload.
+          const moved = await serialPublication(context, pauseTurn(change.file_id), async () => {
+            if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
+            requireRunningMerge(context);
+            const current = context.state.fileByPath(localPath);
+            if (current?.fileId !== change.file_id || current.versionId !== localVersionId) {
+              return deferred(context, change, "saved_during_merge");
+            }
+            target = settledName(context, change, baseManifest.path, here, theirManifest.path);
+            localPath = await takeName(context, change, localPath, target);
+            return null;
+          });
+          if (moved !== null) return moved;
+        }
+        requireRunningMerge(context);
+        if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
         const writer = await context.host.writer(localPath, text.length);
         await writer.write(text);
         // A new background rewrite may still be waiting for the watcher's
@@ -3432,8 +3456,9 @@ async function resolve(
         // receipt rather than publish the new bytes onto the old parent.
         context.host.log(`pull decision=publishing reason=merge_receipt file=${change.file_id} seq=${change.seq}`);
         const commit = async (): Promise<ApplyResult> => {
-          if (context.state.data.paused[change.file_id] !== undefined) {
+          if (context.state.data.paused[change.file_id] !== undefined || context.signal?.aborted) {
             await writer.abort();
+            requireRunningMerge(context);
             return "skipped";
           }
           const stat = await commitMarked(context, change.file_id, localPath, () => writer.commit(context.now(), mine));
@@ -3624,7 +3649,7 @@ async function mergeSavedEditor(
     let stat: VaultStat;
     try {
       if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
-      if (context.signal?.aborted) throw new ApiError(0, "cancelled", "sync stopped on this device");
+      requireRunningMerge(context);
       if (context.state.fileByPath(path)?.versionId !== localVersionId) throw new EditorBusy();
       stat = await commitMarked(context, change.file_id, path, () => writer.commit(context.now(), latest));
     } finally { await writer.abort(); }
@@ -3877,7 +3902,9 @@ async function converge(
   if (keeping) {
     return serialPublication(context, turn, async (): Promise<ApplyResult> => {
       if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
+      requireRunningMerge(context);
       const copy = await keepLost(context, change, lost, theirManifest, null);
+      requireRunningMerge(context);
       return copy === null ? keepBoth(context, change, theirManifest) : finish(copy);
     });
   }
@@ -3891,36 +3918,42 @@ async function converge(
       // A different turn can fail or finish without a hold. Recheck the
       // note and its record after that turn, before claiming either.
       const claimed = (await unmoved(context, localPath, before)) ? context.state.fileByPath(localPath) : undefined;
-      if (claimed?.versionId !== localVersionId) {
-        await writer.abort();
-        return deferred(context, change, "saved_during_merge");
-      }
-      if (context.state.data.paused[change.file_id] !== undefined) {
-        await writer.abort();
-        return "skipped";
-      }
+      requireRunningMerge(context);
+      if (claimed?.versionId !== localVersionId) return deferred(context, change, "saved_during_merge");
+      if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
       const previous = pendingPublication(context, turn);
       if (previous !== undefined) {
         await Promise.allSettled([previous]);
         continue;
       }
-      context.state.setFile(localPath, { ...claimed, versionId: change.version_id });
+      const claim = { ...claimed, versionId: change.version_id };
+      context.state.setFile(localPath, claim);
       return await serialPublication(context, turn, async (): Promise<ApplyResult> => {
+        // Saving the copy can also persist this temporary claim. Roll it
+        // back on interruption, without undoing a newer receipt.
         const release = async (): Promise<void> => {
-          await writer.abort();
+          if (context.state.fileByPath(localPath) !== claim) return;
           context.state.setFile(localPath, claimed);
+          await context.state.save();
         };
-        const copy = await keepLost(context, change, lost, ours, { text: mine, edited }).catch(async (error: unknown) => {
+        let copy: string | null, unchanged: boolean;
+        try {
+          requireRunningMerge(context);
+          copy = await keepLost(context, change, lost, ours, { text: mine, edited });
+          unchanged = copy !== null && await unmoved(context, localPath, before);
+          requireRunningMerge(context);
+        } catch (error) {
           await release();
           throw error;
-        });
+        }
         if (copy === null) {
           // The copy already here, holding the losing text but not what was
           // typed on it since: that text goes out as an edit of its own.
           await release();
+          requireRunningMerge(context);
           return edited ? await deferToPush(context, change, localPath) : await keepBoth(context, change, theirManifest);
         }
-        if (!(await unmoved(context, localPath, before))) {
+        if (!unchanged || context.state.fileByPath(localPath) !== claim) {
           // Saved while the copy was written: the note keeps its new text, and
           // the copy holds what it had a moment ago.
           await release();
@@ -3942,10 +3975,7 @@ async function converge(
         return finish(copy);
       });
     }
-  } catch (error) {
-    await writer.abort();
-    throw error;
-  }
+  } finally { await writer.abort(); }
 }
 
 /**
@@ -3988,6 +4018,7 @@ async function keepLost(
   const sids = manifest.chunks.map((chunk) => chunk.sid);
   let occupant = await context.host.stat(path);
   if (occupant !== null && (own?.edited || (await alreadyCopied(context, copy, path, occupant)) === null)) return null;
+  requireRunningMerge(context);
   const posted = await postManifest(context, fileId, [], sids, copy, copy.size, true);
   // Posted, so the copy's download is not a stop's to end (`chunkPlaintexts`).
   let landed = occupant ?? (await createOnly(context, copy, own?.text, null));
@@ -5471,9 +5502,12 @@ async function keepBothAt(
   return { path: copy.path, stat: copy.stat };
 }
 
-async function prepareMerge(context: SyncContext, target: string, text: Bytes, mtime: number): Promise<{ manifest: Manifest; sid: string }> {
+async function prepareMerge(
+  context: SyncContext, target: string, text: Bytes, mtime: number, stop?: AbortSignal,
+): Promise<{ manifest: Manifest; sid: string }> {
   const { cid, sid, ciphertext } = await encryptChunk2(context.domainKey, sealScope(context), text);
   const missing = await context.transport.missingChunks([sid]);
+  if (stop?.aborted) throw new ApiError(0, "cancelled", "sync stopped on this device");
   if (missing.length > 0) await context.transport.putChunk(sid, ciphertext);
   const manifest: Manifest = {
     v: 1,
