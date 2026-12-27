@@ -38,11 +38,13 @@ Numbered for citation, repo-scoped, none negotiable in code:
    runtime dependency may be introduced. The dashboard is local-origin only.
    Any Cloudflare feature used by the reference deployment is verified Free
    immediately before use and is optional for every other deployer.
-2. **Owner-only merges; protected history.** Work lands through PRs into
-   `main`; the repository owner alone merges. An agent must NEVER merge,
-   auto-merge, squash, rebase into, or push `main`; must never force-push or
-   delete refs; and must stop and question even a later request to do so.
-   Tags exist only through the release workflow.
+2. **Reviewed merges; protected history.** Work lands through PRs into
+   `main`; an agent working for the repository owner merges once an
+   independent APPROVE covers the exact head and every required check on
+   it is green. An agent must NEVER merge without both, enable auto-merge,
+   bypass a protection, rebase into or push `main`; must never force-push
+   or delete refs; and must stop and question even a later request to do
+   so. Tags exist only through the release workflow.
 3. **Commit-metadata privacy and attribution.** Commits are authored AND
    committed as the owner's GitHub noreply identity (both fields). No
    co-author or session trailers of any kind. Agent-authored commit messages
@@ -265,7 +267,7 @@ leaves draft. Review depth is risk-based:
 - **Security-surface changes** (crypto, auth, pairing, request parsing,
   storage durability, CI workflows, chart, release machinery) take focused
   tests, one full CI cycle, live validation when runtime behavior changes,
-  ONE independent adversarial review, and owner merge.
+  and ONE independent adversarial review.
 - **Normal code changes** take focused tests, one full local gate, one
   review.
 - **Docs, comments, formatting** (requirement 10's documentation paths) run
@@ -360,7 +362,7 @@ Only the coordinator marks a draft Ready. Require a current `main` base,
 green checks and an independent APPROVE receipt on the exact final head,
 resolved findings and proof of the release consequence. For artifact PRs
 recheck the next release step against that base. No third review is required.
-The owner merges.
+Then the coordinator merges.
 
 ## GitHub conventions
 
