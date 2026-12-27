@@ -89,7 +89,7 @@ which remains unverified.
 
 ## Composition and acceptance
 
-Each numbered release is assembled into one artifact PR before owner merge.
+Each numbered release is assembled into one artifact PR before the merge.
 Internal work branches can remain separate during implementation and review.
 This preserves automatic publication on an artifact merge while keeping the
 approved train intact. Documentation-only changes do not publish a version.
