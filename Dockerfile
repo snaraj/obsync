@@ -16,15 +16,15 @@
 # is the immutable build input and the tag states the Node version a reader
 # should expect from those bytes.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM docker.io/library/node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS plugin
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS plugin
 WORKDIR /src/plugin
 COPY plugin/package.json plugin/package-lock.json ./
 # The tag and digest select Node; these checks also prove the npm bundled by
 # that image is the separately reviewed package-manager pin. `--ignore-scripts`
 # is not optional: it is the difference between installing a compiler and
 # executing arbitrary install hooks (requirement 5).
-RUN test "$(node --version)" = "v26.13.0" && \
-    test "$(npm --version)" = "11.20.0" && \
+RUN test "$(node --version)" = "v26.15.1" && \
+    test "$(npm --version)" = "11.21.3" && \
     npm ci --ignore-scripts --no-audit --no-fund
 COPY plugin/ ./
 COPY manifest.json /src/manifest.json
@@ -56,12 +56,11 @@ COPY --from=plugin /src/plugin/dist/styles.css /styles.css
 # ---------------------------------------------------------------------------
 # server -- test once natively, then cross-compile one fully static binary.
 #
-# The digest was resolved with:
-#   docker buildx imagetools inspect docker.io/library/rust:1.99.0-slim-trixie
-# The index digest was independently rechecked on 2026-10-13.
+# Check the builder index with:
+#   docker buildx imagetools inspect docker.io/library/rust:1.100.1-slim-trixie
 # The compiler below remains selected by rust-toolchain.toml.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS server
+FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS server
 ARG TARGETARCH
 ENV CARGO_TERM_COLOR=never
 WORKDIR /src

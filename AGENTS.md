@@ -9,7 +9,7 @@ This file is the contributor contract. `CLAUDE.md` imports it.
 2. Fetch `origin` and use `origin/main` as the base. Check the active GitHub
    account and the signing identity under “Commit identity mechanics”.
 3. Check the pins in `rust-toolchain.toml` (Rust 1.98.0 with `rustfmt`,
-   `clippy` and `llvm-tools`) and `plugin/package.json` (Node 26.13.0, npm 11.20.0,
+   `clippy` and `llvm-tools`) and `plugin/package.json` (Node 26.15.1, npm 11.21.3,
    one exact TypeScript compiler pin).
 4. Check open issues and PRs for overlapping changes and dependencies.
    Independent drafts can proceed in parallel. Follow “Working a change

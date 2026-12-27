@@ -15,16 +15,17 @@ for the evidence required before a release is complete.
 | [v1.1.10](https://github.com/snaraj/obsync/milestone/39) | Maintenance: dependency updates, CI flake repairs, dashboard language and control contrast, neutral documentation, comment cleanup outside the plugin | #328, #338, #341, #343, #359, #360, #361, #366 |
 | [v1.1.11](https://github.com/snaraj/obsync/milestone/40) | Force sync with the server, a copyable recovery backup with a direct way back to the encryption upgrade, and pairing again after a missed encryption upgrade | #364, #369, #370 |
 | [v1.1.12](https://github.com/snaraj/obsync/milestone/41) | Pairing again after a rotation without a false upload question, and the mobile harness tests' disk-space dependence | #373, #376 |
-| [v1.1.13](https://github.com/snaraj/obsync/milestone/34) | Pairing confirmation, physical-phone blind-start/readback, remaining concurrent-input timing and conflict-notice acceptance | #290, #314, #339, #340 |
-| [v1.1.14](https://github.com/snaraj/obsync/milestone/35) | Management authentication, existing-server setup, device lifecycle, MCP observe, readable logs and final integrated acceptance | #254, #256, #257, #258, #261, #262, #321 |
-| [v1.1.15](https://github.com/snaraj/obsync/milestone/32) | Deferred export, storage/deployment, backup/recovery and co-editing engine | #259, #260, #315, #317 |
-| [v1.1.16](https://github.com/snaraj/obsync/milestone/36) | Large-file limits, mobile streaming and measured device ceilings | #330, #331, #332 |
+| [v1.1.13](https://github.com/snaraj/obsync/milestone/34) | One folder record per folder id, conflict notices grouped per note, a too-large file refused before upload, plain HTTP refused at the transport, a stopped status, a revoked device's addresses deleted after 30 days, quieter server logs, and the Node and Rust builder images | #321, #330, #340, #341, #375, #386, #387, #419 (dependency PRs #392 and #395) |
+| [v1.1.14](https://github.com/snaraj/obsync/milestone/35) | Management authentication, device lifecycle, MCP observe, pairing confirmation and physical-phone blind-start/readback evidence, remaining concurrent-input timing, and final integrated acceptance | [#254](https://github.com/snaraj/obsync/issues/254): phone acceptance (from #290, #314, #339), roadmap features (from #256, #258, #261), closing evidence (from #262) |
+| [v1.1.15](https://github.com/snaraj/obsync/milestone/32) | Deferred export, backup/recovery and co-editing engine | [#254](https://github.com/snaraj/obsync/issues/254): roadmap features (from #260, #315, #317) |
+| [v1.1.16](https://github.com/snaraj/obsync/milestone/36) | Large-file limits, mobile streaming and measured device ceilings | [#254](https://github.com/snaraj/obsync/issues/254): large files (from #331, #332) |
 
 #325 separates the immediate measurements, pipeline improvements, reviewed
 state/migration design and bounded experiments from #315's later engine. Its
 experimental engine code does not ship in 1.1.7. #319 moves out of the deferred
-bucket into 1.1.7. #254 and #262 close only after the integrated 1.1.14 management
-train's public artifact and live acceptance; the explicit 1.1.15 work stays open.
+bucket into 1.1.7. #254 closes only after the integrated 1.1.14 management
+train's public artifact and live acceptance, with #262's closing evidence among
+its sections since 2026-11-10; the explicit 1.1.15 work stays open there.
 
 **2026-10-12.** The security release (#344, #346, PR #347) takes **v1.1.8**.
 The former v1.1.8–v1.1.11 groups move forward one patch with their original
@@ -87,6 +88,31 @@ The [phone record](validation-runs/2026-11-02-phone-1.1.12.md)
 distinguishes successful pairing on v1.1.12 from Force sync on the phone,
 which remains unverified.
 
+## v1.1.13 release scope
+
+The folder, notice, transport and sync-status fixes ship together with
+the build updates. The file-size check in #330 rejects files that cannot
+fit before sending any content. Larger limits remain tracked in #254.
+The server logs answered health probes at debug level and records one
+`device_joined` event per pairing (#321). The remaining log changes stay
+open. The privacy changes in #341 cover revoked-device address retention
+and the Privacy page.
+
+The build updates (#419) replace #372 and #381. The Rust builder uses
+the 1.100.1 version requested in #392 with a refreshed image digest.
+Node 26.15.1 supersedes 26.15.0 from #395 and includes npm 11.21.3.
+The compiler versions remain Rust 1.98.0 and TypeScript 5.9.3.
+Neither image update releases separately.
+
+The [remaining work](https://github.com/snaraj/obsync/issues/254#issuecomment-6786811177)
+tracks device, management and large-file acceptance across later releases.
+The phone readback and concurrent typing checks from #314 and #339 remain
+required alongside pairing confirmation (#290). The native conflict-notice
+check remains on #340. Existing-server setup (#257) and storage deployment
+(#259) are outside the planned scope. Outstanding acceptance evidence from
+#321, #340 and #341 stays on those issues through delivery,
+then moves to #254.
+
 ## Composition and acceptance
 
 Each numbered release is assembled into one artifact PR before owner merge.
@@ -121,10 +147,15 @@ The release order follows the table; no date or completed capability is promised
   server's evidence and the plugin suite, composed build gates, independent
   exact-head review, authenticated artifacts and live server delivery. Its
   phone journey has the release-specific owner decision above.
-- 1.1.13 requires pairing-state readback and physical-phone acceptance; emulator
-  rehearsal is supplemental evidence.
+- 1.1.13 requires composed build gates, its desktop validation runs (#375 on a
+  case-folding filesystem, #290's live pairing during a long first sync)
+  recorded with what they do not show, independent exact-head review,
+  authenticated artifacts and live server delivery. #340's native visual
+  proof while typing stays open on that issue.
 - 1.1.14 requires the integrated CLI, native Obsidian and real MCP-host journeys,
-  applicable security/performance gates and exact public artifact proof.
+  applicable security/performance gates and exact public artifact proof, and
+  pairing-state readback and physical-phone acceptance for #290 and for #254's
+  phone items (from #314 and #339); emulator rehearsal is supplemental evidence.
 - 1.1.15 depends on the reviewed designs and retains every deferred security,
   recovery, native-device, mixed-version and convergence requirement.
 - 1.1.16 requires measured size and watermark boundaries, mixed-version

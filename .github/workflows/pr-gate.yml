@@ -149,7 +149,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.13.0'
+          node-version: '26.15.1'
           check-latest: false
       - name: Verify the pinned toolchain exactly
         # rust-toolchain.toml is the single Rust pin (1.98.0 with rustfmt,
@@ -162,8 +162,8 @@ jobs:
           rustup toolchain install
           test "$(rustc --version | awk '{print $2}')" = "1.98.0"
           test "$(cargo --version | awk '{print $2}')" = "1.98.0"
-          test "$(node --version)" = "v26.13.0"
-          test "$(npm --version)" = "11.20.0"
+          test "$(node --version)" = "v26.15.1"
+          test "$(npm --version)" = "11.21.3"
       - name: Check Rust formatting
         run: cargo fmt --all --check
       - name: Lint Rust, warnings are errors
@@ -192,7 +192,7 @@ jobs:
           python3 cli/check.py
       - name: Test the dashboard
         # The explicit glob names the dashboard test files without relying on
-        # Node's directory-discovery behavior. Verified with pinned Node 26.13.0.
+        # Node's directory-discovery behavior.
         run: node --test dashboard/test/*.test.mjs
       - name: Pin the Makefile and CI to one battery
         run: ./scripts/ci/makefile-invariants.sh
@@ -212,7 +212,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26.13.0'
+          node-version: '26.15.1'
           check-latest: false
       - name: Build the plugin the harness pins
         working-directory: plugin
