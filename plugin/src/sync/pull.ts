@@ -3176,6 +3176,7 @@ async function resolve(
     // the next edit, still settles the pair.
     const head = file.heads.includes(localVersionId) && (localVersionId < change.version_id ||
       !keepsOwnHistory(file.versions, localVersionId, change.version_id)) ? localVersionId : change.version_id;
+    if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
     if (held) context.state.setFile(localPath, { ...held, versionId: head, ts: head === localVersionId ? held.ts : change.ts });
     await context.state.save();
     context.host.log(
@@ -3207,8 +3208,17 @@ async function resolve(
     ) {
       const base = baseId === null ? undefined : (await manifestOf(context, file, change, baseId).catch(() => null))?.path;
       const target = settledName(context, change, base, here, theirManifest.path);
-      const at = await takeName(context, change, localPath, target);
-      await postMerged(context, change, at, target, localVersionId, mine, held.mtime, [...file.heads].sort());
+      const prepared = await prepareMerge(context, target, mine, held.mtime);
+      const closed = await serialPublication(context, pauseTurn(change.file_id), async () => {
+        const current = context.state.fileByPath(localPath);
+        if (context.state.data.paused[change.file_id] !== undefined ||
+          current?.fileId !== change.file_id || current.versionId !== head) return false;
+        const at = await takeName(context, change, localPath, target);
+        await postMerged(context, change, at, target, localVersionId, mine, held.mtime,
+          { ...prepared, parents: [...file.heads].sort() });
+        return true;
+      });
+      if (!closed) return "skipped";
       await retireLostFolders(context, base, target, target === here ? theirManifest.path : here);
       context.host.log(
         `pull decision=resolved reason=identical_heads file=${change.file_id} seq=${change.seq}`,
@@ -3606,34 +3616,40 @@ async function mergeSavedEditor(
   const text = new TextEncoder().encode(rebased.text);
   const pendingLocal = !sameBytes(text, merged);
   const writer = await context.host.writer(path, text.length);
-  let stat: VaultStat;
-  try {
-    await writer.write(text);
-    if (context.signal?.aborted) throw new ApiError(0, "cancelled", "sync stopped on this device");
-    if (context.state.fileByPath(path)?.versionId !== localVersionId) throw new EditorBusy();
-    stat = await commitMarked(context, change.file_id, path, () => writer.commit(context.now(), latest));
-  } finally { await writer.abort(); }
-  tally.left = stamp(stat);
-  context.written.add(`${stat.path}:${stat.mtime}:${stat.size}`);
-  // A record may describe only the network merge, not the newer local delta.
-  // A sentinel mtime keeps that delta dirty across a restart too.
-  const recordedMtime = pendingLocal ? -1 : stat.mtime;
-  // The incoming version is adopted only when that forgets nothing published here (#339).
-  if (!adoptable && sameBytes(merged, theirs)) context.host.log(`pull decision=not_adopted reason=own_history file=${change.file_id} seq=${change.seq}`);
-  if (adoptable && sameBytes(merged, theirs)) {
-    context.state.setFile(path, {
-      fileId: change.file_id, versionId: change.version_id, mtime: recordedMtime,
-      size: merged.length, sha256: await sidDigest(change.sids), ts: change.ts,
-    });
-    await context.state.save();
-  } else {
-    await postMerged(context, change, path, path, localVersionId, merged, stat.mtime, undefined, recordedMtime);
-    context.host.notify({ kind: "combined", text: "combined your edits to {notes} with {device}'s.", paths: [path],
-      device: context.deviceNameFor(change.device_id) });
-  }
-  if (pendingLocal) context.queueLocal?.(path);
-  context.host.log(`pull decision=merged reason=saved_editor_rebase pending_local=${pendingLocal} duration_ms=${context.now() - started} budget_bytes=${CHUNK_MAX}`);
-  return "merged";
+  try { await writer.write(text); }
+  catch (error) { await writer.abort(); throw error; }
+  // The editor already owns the path queue. Let a pause win until the
+  // staged write is ready, then keep this turn through its receipt.
+  return serialPublication(context, pauseTurn(change.file_id), async (): Promise<ApplyResult> => {
+    let stat: VaultStat;
+    try {
+      if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
+      if (context.signal?.aborted) throw new ApiError(0, "cancelled", "sync stopped on this device");
+      if (context.state.fileByPath(path)?.versionId !== localVersionId) throw new EditorBusy();
+      stat = await commitMarked(context, change.file_id, path, () => writer.commit(context.now(), latest));
+    } finally { await writer.abort(); }
+    tally.left = stamp(stat);
+    context.written.add(`${stat.path}:${stat.mtime}:${stat.size}`);
+    // A record may describe only the network merge, not the newer local delta.
+    // A sentinel mtime keeps that delta dirty across a restart too.
+    const recordedMtime = pendingLocal ? -1 : stat.mtime;
+    // The incoming version is adopted only when that forgets nothing published here (#339).
+    if (!adoptable && sameBytes(merged, theirs)) context.host.log(`pull decision=not_adopted reason=own_history file=${change.file_id} seq=${change.seq}`);
+    if (adoptable && sameBytes(merged, theirs)) {
+      context.state.setFile(path, {
+        fileId: change.file_id, versionId: change.version_id, mtime: recordedMtime,
+        size: merged.length, sha256: await sidDigest(change.sids), ts: change.ts,
+      });
+      await context.state.save();
+    } else {
+      await postMerged(context, change, path, path, localVersionId, merged, stat.mtime, undefined, recordedMtime);
+      context.host.notify({ kind: "combined", text: "combined your edits to {notes} with {device}'s.", paths: [path],
+        device: context.deviceNameFor(change.device_id) });
+    }
+    if (pendingLocal) context.queueLocal?.(path);
+    context.host.log(`pull decision=merged reason=saved_editor_rebase pending_local=${pendingLocal} duration_ms=${context.now() - started} budget_bytes=${CHUNK_MAX}`);
+    return "merged";
+  });
 }
 
 /** Publish a peer-held editor without silently consuming another live head. */
@@ -3843,76 +3859,93 @@ async function converge(
     return await keepBoth(context, change, theirManifest);
   }
   const parents = [localVersionId, change.version_id].sort();
-  let copy: string | null;
-  if (keeping) {
-    copy = await keepLost(context, change, lost, theirManifest, null);
-    if (copy === null) return await keepBoth(context, change, theirManifest);
-  } else {
+  const turn = pauseTurn(change.file_id);
+  const finish = async (copy: string): Promise<ApplyResult> => {
+    const closed = await closeFork(context, change.file_id, parents, keeping ? ours : theirManifest);
     const held = context.state.fileByPath(localPath);
-    const edited = held === undefined || held.mtime !== before.mtime || held.size !== before.size;
-    const writer = await context.host.writer(localPath, theirManifest.size);
-    try {
-      await writeVerified(context, theirManifest, writer);
-      // THE CLAIM. The feed and a push's own reconciliation settle one fork
-      // side by side, and only one of them may replace the note: the one that
-      // finds the note as it was read and the record still naming the losing
-      // head takes it, in the same turn, before anything is written.
+    if (held?.versionId === (keeping ? localVersionId : change.version_id)) {
+      context.state.setFile(localPath, { ...held, versionId: closed });
+      await context.state.save();
+    }
+    keptBoth(context, localPath, copy, context.deviceNameFor(change.device_id));
+    context.host.log(
+      `pull decision=converged reason=unmerged role=${keeping ? "keep" : "yield"} closed=${closed} ` +
+        `file=${change.file_id} seq=${change.seq}`,
+    );
+    return keeping ? "skipped" : "applied";
+  };
+  if (keeping) {
+    return serialPublication(context, turn, async (): Promise<ApplyResult> => {
+      if (context.state.data.paused[change.file_id] !== undefined) return "skipped";
+      const copy = await keepLost(context, change, lost, theirManifest, null);
+      return copy === null ? keepBoth(context, change, theirManifest) : finish(copy);
+    });
+  }
+  const held = context.state.fileByPath(localPath);
+  const edited = held === undefined || held.mtime !== before.mtime || held.size !== before.size;
+  const writer = await context.host.writer(localPath, theirManifest.size);
+  try {
+    await writeVerified(context, theirManifest, writer);
+    for (;;) {
+      // A second settlement must see our claim before waiting on our copy.
+      // A different turn can fail or finish without a hold. Recheck the
+      // note and its record after that turn, before claiming either.
       const claimed = (await unmoved(context, localPath, before)) ? context.state.fileByPath(localPath) : undefined;
       if (claimed?.versionId !== localVersionId) {
         await writer.abort();
         return deferred(context, change, "saved_during_merge");
       }
-      context.state.setFile(localPath, { ...claimed, versionId: change.version_id });
-      const release = async (): Promise<void> => {
+      if (context.state.data.paused[change.file_id] !== undefined) {
         await writer.abort();
-        context.state.setFile(localPath, claimed);
-      };
-      copy = await keepLost(context, change, lost, ours, { text: mine, edited }).catch(async (error: unknown) => {
-        await release();
-        throw error;
+        return "skipped";
+      }
+      const previous = pendingPublication(context, turn);
+      if (previous !== undefined) {
+        await Promise.allSettled([previous]);
+        continue;
+      }
+      context.state.setFile(localPath, { ...claimed, versionId: change.version_id });
+      return await serialPublication(context, turn, async (): Promise<ApplyResult> => {
+        const release = async (): Promise<void> => {
+          await writer.abort();
+          context.state.setFile(localPath, claimed);
+        };
+        const copy = await keepLost(context, change, lost, ours, { text: mine, edited }).catch(async (error: unknown) => {
+          await release();
+          throw error;
+        });
+        if (copy === null) {
+          // The copy already here, holding the losing text but not what was
+          // typed on it since: that text goes out as an edit of its own.
+          await release();
+          return edited ? await deferToPush(context, change, localPath) : await keepBoth(context, change, theirManifest);
+        }
+        if (!(await unmoved(context, localPath, before))) {
+          // Saved while the copy was written: the note keeps its new text, and
+          // the copy holds what it had a moment ago.
+          await release();
+          return deferred(context, change, "saved_during_copy");
+        }
+        // A write refused -- an editor someone is typing in takes none (#227) --
+        // leaves the note holding the losing head and what was typed on it, and
+        // so its record: claimed, the next save was published as a child of the
+        // kept head, taking that head's text out of the note on every device.
+        const started = context.now();
+        const landed = await landedAt(context, await commitMarked(context, change.file_id, localPath, () => writer.commit(theirManifest.mtime, mine).catch(async (error: unknown) => {
+          await release();
+          context.host.log(`pull decision=released reason=not_written role=yield file=${change.file_id} seq=${change.seq} ` +
+            `duration_ms=${context.now() - started} budget_ms=${EDITING_WINDOW_MS}`);
+          throw error;
+        })));
+        tally.left = stamp(landed);
+        await recordAt(context, change, localPath, landed);
+        return finish(copy);
       });
-      if (copy === null) {
-        // The copy already here, holding the losing text but not what was
-        // typed on it since: that text goes out as an edit of its own.
-        await release();
-        return edited ? await deferToPush(context, change, localPath) : await keepBoth(context, change, theirManifest);
-      }
-      if (!(await unmoved(context, localPath, before))) {
-        // Saved while the copy was written: the note keeps its new text, and
-        // the copy holds what it had a moment ago.
-        await release();
-        return deferred(context, change, "saved_during_copy");
-      }
-      // A write refused -- an editor someone is typing in takes none (#227) --
-      // leaves the note holding the losing head and what was typed on it, and
-      // so its record: claimed, the next save was published as a child of the
-      // kept head, taking that head's text out of the note on every device.
-      const started = context.now();
-      const landed = await landedAt(context, await commitMarked(context, change.file_id, localPath, () => writer.commit(theirManifest.mtime, mine).catch(async (error: unknown) => {
-        await release();
-        context.host.log(`pull decision=released reason=not_written role=yield file=${change.file_id} seq=${change.seq} ` +
-          `duration_ms=${context.now() - started} budget_ms=${EDITING_WINDOW_MS}`);
-        throw error;
-      })));
-      tally.left = stamp(landed);
-      await recordAt(context, change, localPath, landed);
-    } catch (error) {
-      await writer.abort();
-      throw error;
     }
+  } catch (error) {
+    await writer.abort();
+    throw error;
   }
-  const closed = await closeFork(context, change.file_id, parents, keeping ? ours : theirManifest);
-  const held = context.state.fileByPath(localPath);
-  if (held?.versionId === (keeping ? localVersionId : change.version_id)) {
-    context.state.setFile(localPath, { ...held, versionId: closed });
-    await context.state.save();
-  }
-  keptBoth(context, localPath, copy, context.deviceNameFor(change.device_id));
-  context.host.log(
-    `pull decision=converged reason=unmerged role=${keeping ? "keep" : "yield"} closed=${closed} ` +
-      `file=${change.file_id} seq=${change.seq}`,
-  );
-  return keeping ? "skipped" : "applied";
 }
 
 /**
@@ -5438,23 +5471,7 @@ async function keepBothAt(
   return { path: copy.path, stat: copy.stat };
 }
 
-/**
- * Post the merge result as one version whose parents are BOTH heads, under the
- * name the merge settled (`settledName`) -- which is where the note is here, or
- * where it moves as soon as that name is free (`settleBeside`).
- */
-async function postMerged(
-  context: SyncContext,
-  change: ChangeRecord,
-  path: string,
-  target: string,
-  localVersionId: string,
-  text: Bytes,
-  mtime: number,
-  over?: string[],
-  recordedMtime = mtime,
-): Promise<void> {
-  const expected = context.state.fileByPath(path);
+async function prepareMerge(context: SyncContext, target: string, text: Bytes, mtime: number): Promise<{ manifest: Manifest; sid: string }> {
   const { cid, sid, ciphertext } = await encryptChunk2(context.domainKey, sealScope(context), text);
   const missing = await context.transport.missingChunks([sid]);
   if (missing.length > 0) await context.transport.putChunk(sid, ciphertext);
@@ -5468,7 +5485,28 @@ async function postMerged(
     sha256: hex(await sha256(text)),
     deleted: false,
   };
-  const parents = over ?? [localVersionId, change.version_id].sort();
+  return { manifest, sid };
+}
+
+/**
+ * Post the merge result as one version whose parents are BOTH heads, under the
+ * name the merge settled (`settledName`) -- which is where the note is here, or
+ * where it moves as soon as that name is free (`settleBeside`).
+ */
+async function postMerged(
+  context: SyncContext,
+  change: ChangeRecord,
+  path: string,
+  target: string,
+  localVersionId: string,
+  text: Bytes,
+  mtime: number,
+  prepared?: { manifest: Manifest; sid: string; parents: string[] },
+  recordedMtime = mtime,
+): Promise<void> {
+  const expected = context.state.fileByPath(path);
+  const { manifest, sid } = prepared ?? await prepareMerge(context, target, text, mtime);
+  const parents = prepared?.parents ?? [localVersionId, change.version_id].sort();
   // THE CASE ISSUE #114 IS ABOUT. Two devices that resolve the same two heads
   // to the same bytes produce the same parents, the same chunk and the same
   // path, and two version ids, because the id covers the encrypted manifest
