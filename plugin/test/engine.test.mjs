@@ -14,7 +14,7 @@ import { FakeTimers, KEYS, keys, outcomeWithin, rig } from "./fake.mjs";
 
 const require = createRequire(import.meta.url);
 const { Transport } = require("../build/transport.js");
-const { SyncEngine, HEARTBEAT_MS, SCAN_MS } = require("../build/sync/engine.js");
+const { SyncEngine, HEARTBEAT_MS, SCAN_MS, stopped } = require("../build/sync/engine.js");
 const { pushDelete, pushFile } = require("../build/sync/push.js");
 const { applyChange, assembleBytes, decodeRecordManifest, fetchRemoteOnly, remoteOnlyList, commonAncestor } = require("../build/sync/pull.js");
 const c = require("../build/crypto.js");
@@ -704,13 +704,56 @@ test("a conflict copy whose version is already posted is still written when sync
   // here (`keepLost`), so a stop between the two must not leave a copy every
   // other device has and this one does not: that download is not a stop's to end.
   const bytes = (last) => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x00, last]);
-  const { r, head } = await forkOf("image.png", bytes(1), bytes(3), bytes(2), "ours");
+  const { r, fileId, ours, theirs, head } = await forkOf("image.png", bytes(1), bytes(3), bytes(2), "ours");
   const halt = new AbortController();
-  halt.abort();
-  assert.equal(await applyChange({ ...r.context, signal: halt.signal }, head), "skipped");
+  const post = r.transport.postVersion.bind(r.transport), get = r.transport.getChunk.bind(r.transport);
+  const events = [], before = r.server.journal.length;
+  r.transport.postVersion = async (id, version) => {
+    assert.notEqual(id, fileId, "the original fork must stay open for retry");
+    const receipt = await post(id, version);
+    assert.equal(receipt.outcome, "ok");
+    assert.equal(receipt.value.version_id, version.version_id);
+    assert.deepEqual(r.server.files.get(id).heads, [version.version_id]);
+    assert.equal(r.host.files.size, 1);
+    events.push("posted");
+    halt.abort();
+    return receipt;
+  };
+  r.transport.getChunk = async (sid, ...args) => {
+    assert.equal(halt.signal.aborted, true);
+    assert.deepEqual([sid], theirs.sids);
+    events.push("download");
+    return get(sid, ...args);
+  };
+  await assert.rejects(applyChange({ ...r.context, signal: halt.signal }, head), stopped);
+  assert.deepEqual(events, ["posted", "download"]);
+  assert.equal(r.server.journal.length, before + 1);
+  const posted = r.server.journal.at(-1);
   const copy = [...r.host.files.keys()].filter((path) => path.startsWith("image (conflict from "));
   assert.equal(copy.length, 1, JSON.stringify([...r.host.files.keys()]));
   assert.deepEqual([...r.host.files.get(copy[0]).bytes], [...bytes(2)]);
+  assert.deepEqual([...r.host.files.get("image.png").bytes], [...bytes(3)]);
+  const reloaded = await r.reload();
+  assert.equal(reloaded.fileByPath(copy[0])?.fileId, posted.file_id);
+  assert.equal(reloaded.fileByPath(copy[0])?.versionId, posted.version_id);
+  assert.equal(reloaded.fileByPath("image.png")?.versionId, ours.versionId);
+  assert.deepEqual([...r.server.files.get(fileId).heads].sort(), [ours.versionId, theirs.version_id].sort());
+});
+
+test("a stop before the conflict copy is posted leaves both heads for retry (#196)", async () => {
+  const { r, fileId, ours, theirs, head } = await forkOf("image.png", "base", "mine\0", "peer\0", "ours");
+  const halt = new AbortController(), before = r.server.journal.length;
+  let posts = 0, downloads = 0;
+  r.transport.postVersion = async () => { posts++; assert.fail("posted after stop"); };
+  r.transport.getChunk = async () => { downloads++; assert.fail("downloaded after stop"); };
+  halt.abort();
+  await assert.rejects(applyChange({ ...r.context, signal: halt.signal }, head), stopped);
+  assert.deepEqual([posts, downloads], [0, 0]);
+  assert.equal(r.server.journal.length, before);
+  assert.equal(r.host.files.size, 1);
+  assert.equal(r.host.text("image.png"), "mine\0");
+  assert.equal(r.state.fileByPath("image.png").versionId, ours.versionId);
+  assert.deepEqual([...r.server.files.get(fileId).heads].sort(), [ours.versionId, theirs.version_id].sort());
 });
 
 /**
