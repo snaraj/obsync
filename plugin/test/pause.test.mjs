@@ -363,6 +363,66 @@ test("Resume selects heads after the older blocked upload is acknowledged", asyn
   assert.equal(r.state.fileByPath(NOTE).versionId, file.heads[0]);
 });
 
+for (const [kind, point] of [
+  ["same-content", "read"], ["same-content", "preparation"], ["same-content", "rename"],
+  ["text", "preparation"], ["text", "rename"], ["text", "staging"],
+]) {
+  test(`stopping a ${kind} merge at ${point} preserves the fork for retry`, async () => {
+    const r = await rig(), { host, context, server, transport } = r;
+    const { pendingPublication } = require("../build/sync/push.js");
+    const renamed = "Notes/moved.md", mine = "first local\nsecond\n";
+    host.seed(NOTE, "first\nsecond\n", ++host.clock);
+    const base = await pushFile(context, NOTE);
+    host.seed(NOTE, mine, ++host.clock);
+    const local = await pushFile(context, NOTE);
+    const peer = await server.publish({
+      fileId: base.fileId, path: point === "staging" ? NOTE : renamed, parents: [base.versionId],
+      bytes: new TextEncoder().encode(kind === "same-content" ? mine : "first\nsecond remote\n"),
+      mtime: ++host.clock, domainKey: r.keys.domainKey, manifestKey: r.keys.manifestKey,
+    });
+    const file = server.files.get(base.fileId), heads = [local.versionId, peer.version_id].sort();
+    assert.deepEqual([...file.heads].sort(), heads);
+    const stop = new AbortController();
+    context.signal = stop.signal;
+    let updates = 0;
+    if (point === "read") {
+      const read = host.read.bind(host), record = r.state.setFile.bind(r.state);
+      r.state.setFile = (...args) => { updates++; return record(...args); };
+      host.read = async path => { const bytes = await read(path); stop.abort(); return bytes; };
+    } else if (point === "preparation" && kind === "same-content") {
+      // Request the chunk again, then stop as the upload completes.
+      const put = transport.putChunk.bind(transport);
+      transport.missingChunks = async sids => sids;
+      transport.putChunk = async (...args) => { await put(...args); stop.abort(); };
+    } else if (point === "preparation") {
+      const log = host.log.bind(host);
+      host.log = line => { log(line); if (line.includes("decision=merge_inputs_read")) stop.abort(); };
+    } else if (point === "rename") {
+      const move = host.move.bind(host);
+      host.move = async (...args) => { const result = await move(...args); stop.abort(); return result; };
+    }
+    const writer = host.writer.bind(host);
+    let staged = 0, aborted = 0;
+    host.writer = async (...args) => {
+      const sink = await writer(...args);
+      staged++;
+      const write = sink.write.bind(sink), abort = sink.abort.bind(sink);
+      sink.write = async bytes => { await write(bytes); if (point === "staging") stop.abort(); };
+      sink.abort = async () => { aborted++; await abort(); };
+      return sink;
+    };
+    await assert.rejects(applyChange(context, peer), error => error instanceof ApiError && error.code === "cancelled");
+    assert.ok(stop.signal.aborted);
+    if (point === "read") assert.equal(updates, 0, "a stopped comparison changed the local head");
+    assert.deepEqual([staged, aborted], point === "staging" ? [1, 1] : [0, 0]);
+    const path = point === "rename" ? renamed : NOTE;
+    assert.equal(host.text(path), mine);
+    assert.equal((await r.reload()).pathByFileId(base.fileId), path);
+    assert.deepEqual([...file.heads].sort(), heads);
+    for (const turn of [NOTE, renamed, "/pause/" + base.fileId]) assert.equal(pendingPublication(context, turn), undefined);
+  });
+}
+
 for (const editor of [false, true]) for (const timing of [
   "opening", editor ? "staged" : "queued", "committing", "awaiting its receipt",
   ...(editor ? [] : ["queued at stop", "waiting to move", "moving", "moving on an older client"]),
@@ -578,7 +638,7 @@ for (const editor of [false, true]) for (const timing of [
 }
 
 for (const kind of ["identical", "binary"]) for (const event of [
-  "pause", "stop", ...(kind === "binary" ? ["stop during copy", "stop after typing", "stop as the keeper"] : []),
+  "pause", "stop", ...(kind === "binary" ? ["stop on claim", "stop during release", "stop during copy", "stop after typing", "stop as the keeper"] : []),
 ]) {
   test(`a ${event} while preparing ${kind} content leaves both heads for Resume`, async () => {
     for (let draw = 0; draw < 64; draw++) {
@@ -615,6 +675,33 @@ for (const kind of ["identical", "binary"]) for (const event of [
       const typing = event === "stop after typing";
       const typed = "new content while copying\n";
       const copying = event === "stop during copy" || typing || keeping;
+      let claims = 0, lookups = 0, occupied;
+      if (kind === "binary" && !copying && event !== "pause") {
+        const { state } = context;
+        const set = state.setFile.bind(state), save = state.save.bind(state), stat = host.stat.bind(host);
+        state.setFile = (path, record) => {
+          set(path, record);
+          if (path === NOTE && record.versionId === other.version_id) {
+            claims++;
+            // Stop before the queued copy can start looking for a free name.
+            if (event === "stop on claim") queueMicrotask(() => controller.abort());
+          }
+        };
+        host.stat = async path => {
+          if (path.startsWith("Notes/held (conflict from ")) {
+            lookups++;
+            if (event === "stop during release" && !occupied) {
+              occupied = path;
+              host.seed(path, "unrelated saved note", ++host.clock);
+            }
+          }
+          return stat(path);
+        };
+        state.save = async () => {
+          await save();
+          if (occupied && state.fileByPath(NOTE)?.versionId === local.versionId) controller.abort();
+        };
+      }
       if (copying) {
         const post = transport.postVersion.bind(transport);
         transport.postVersion = async (...args) => {
@@ -625,7 +712,7 @@ for (const kind of ["identical", "binary"]) for (const event of [
           }
           return receipt;
         };
-      } else if (kind === "binary") {
+      } else if (kind === "binary" && (event === "stop" || event === "pause")) {
         const writer = host.writer.bind(host);
         host.writer = async (...args) => {
           const sink = await writer(...args);
@@ -643,7 +730,7 @@ for (const kind of ["identical", "binary"]) for (const event of [
           }
           return sink;
         };
-      } else {
+      } else if (kind === "identical") {
         const missing = transport.missingChunks.bind(transport);
         transport.missingChunks = async sids => { await block(); return missing(sids); };
       }
@@ -658,7 +745,13 @@ for (const kind of ["identical", "binary"]) for (const event of [
       }
       assert.equal(pendingPublication(context, turn), undefined);
       assert.equal(host.text(NOTE), typing ? typed : mine);
-      assert.equal(host.files.size, copying ? 2 : 1);
+      if (kind === "binary" && event.startsWith("stop") && !copying) {
+        assert.equal(claims, event === "stop" ? 0 : 1);
+        assert.equal(lookups, event === "stop during release" ? 1 : 0);
+        if (event === "stop during release") assert.equal(host.text(occupied), "unrelated saved note");
+        assert.equal((await r.reload()).fileByPath(NOTE).versionId, local.versionId);
+      }
+      assert.equal(host.files.size, copying || occupied ? 2 : 1);
       assert.deepEqual([...file.heads].sort(), heads);
       assert.equal(server.journal.length, journal + Number(copying));
       if (copying) {

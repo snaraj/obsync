@@ -740,21 +740,38 @@ test("a conflict copy whose version is already posted is still written when sync
   assert.deepEqual([...r.server.files.get(fileId).heads].sort(), [ours.versionId, theirs.version_id].sort());
 });
 
-test("a stop before the conflict copy is posted leaves both heads for retry (#196)", async () => {
+test("a stop before the conflict copy is posted leaves both heads for retry (#196)", () =>
+  stopBeforeCopy("before apply"));
+
+test("a stop during the conflict copy lookup prevents the post and keeps both heads (#196)", () =>
+  stopBeforeCopy("during lookup"));
+
+async function stopBeforeCopy(when) {
   const { r, fileId, ours, theirs, head } = await forkOf("image.png", "base", "mine\0", "peer\0", "ours");
   const halt = new AbortController(), before = r.server.journal.length;
-  let posts = 0, downloads = 0;
+  const stat = r.host.stat.bind(r.host);
+  let lookups = 0, posts = 0, downloads = 0;
+  r.host.stat = async (path) => {
+    const entry = await stat(path);
+    if (path.startsWith("image (conflict from ")) {
+      assert.equal(entry, null);
+      lookups++;
+      halt.abort();
+    }
+    return entry;
+  };
   r.transport.postVersion = async () => { posts++; assert.fail("posted after stop"); };
   r.transport.getChunk = async () => { downloads++; assert.fail("downloaded after stop"); };
-  halt.abort();
+  if (when === "before apply") halt.abort();
   await assert.rejects(applyChange({ ...r.context, signal: halt.signal }, head), stopped);
+  assert.equal(lookups, when === "during lookup" ? 1 : 0);
   assert.deepEqual([posts, downloads], [0, 0]);
   assert.equal(r.server.journal.length, before);
   assert.equal(r.host.files.size, 1);
   assert.equal(r.host.text("image.png"), "mine\0");
   assert.equal(r.state.fileByPath("image.png").versionId, ours.versionId);
   assert.deepEqual([...r.server.files.get(fileId).heads].sort(), [ours.versionId, theirs.version_id].sort());
-});
+}
 
 /**
  * The fake server, wrapped so it spends nonces exactly as obsyncd does and
