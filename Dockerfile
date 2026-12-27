@@ -61,16 +61,14 @@ COPY --from=plugin /src/plugin/dist/styles.css /styles.css
 # The compiler below remains selected by rust-toolchain.toml.
 # ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS server
-ARG TARGETARCH
 ENV CARGO_TERM_COLOR=never
 WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY crates/ ./crates/
-# rust-toolchain.toml is the single pin (1.98.0 with rustfmt, clippy,
-# llvm-tools); `rustup toolchain install` with no argument installs exactly
-# what it names, so the image's own default toolchain never decides the build.
+# Install the compiler and components from rust-toolchain.toml. Keep the
+# image's rustup version to avoid a second, unpinned update during the build.
 RUN set -eux; \
-    rustup toolchain install; \
+    rustup toolchain install --no-self-update; \
     test "$(rustc --version | awk '{print $2}')" = "1.98.0"; \
     rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 # The lint and the workspace test suite run ONCE, on the build platform,
@@ -92,6 +90,9 @@ RUN set -eux; \
       fi; \
     done; \
     test "$count" -eq 3
+# TARGETARCH enters the cache key at its first use, including an implicit
+# use by RUN. Keep installation, lint and tests shared across both targets.
+ARG TARGETARCH
 # One fully static binary per target architecture. musl plus
 # `+crt-static` and self-contained linking means the result has no dynamic
 # loader and no libc to find at runtime, which is what lets the final image be
