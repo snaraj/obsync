@@ -373,8 +373,9 @@ observed from what was still outstanding.
 app versions, the server commit, and timings. In practice that is this header
 plus one row per scenario:
 
-- **Date and operator role.** The ISO date, and the role that ran it
-  (`user`), never a person's name.
+- **Date and execution method.** Record the ISO date, runner role and how
+  it drove the app. For iPhone runs, record direct USB control separately
+  from the sync route. Omit names and identifiers.
 - **Route.** Kubernetes or Compose, per `docs/validation.md` "Routes", and the
   CLASS of TLS terminator in front of the server. The deployment's own tuple
   (proxy, route, certificate) stays with the person who runs it, not here.

@@ -1437,6 +1437,12 @@ export async function applyChange(context: SyncContext, change: ChangeRecord, kn
   }
 }
 
+// A merge from an upload and a pause from the feed meet by file ID, even
+// across a rename. A leading slash cannot collide with a relative vault path.
+// Reserve this turn only inside the merge's path queue: a staged writer still
+// waiting on an upload can be aborted, an issued commit needs its receipt.
+const pauseTurn = (fileId: string): string => `/pause/${fileId}`;
+
 /** A current encrypted pause holds the target on every updated device. */
 async function applyPause(context: SyncContext, change: ChangeRecord, manifest: PauseManifest): Promise<ApplyResult> {
   const started = context.now();
@@ -1444,19 +1450,25 @@ async function applyPause(context: SyncContext, change: ChangeRecord, manifest: 
   const file = await context.transport.getFile(change.file_id);
   // Replaying a pause that a later Resume cleared must not pause it again.
   if (!file.heads.includes(change.version_id)) return "skipped";
-  const path = context.state.pathByFileId(manifest.target) ?? manifest.path;
-  assertSyncPath(path, context.state.data.syncFolders);
-  // The editor can detect the collision first. The author of the automatic
-  // answer still resumes as that author: preserve its held bytes beside the
-  // editor's note, rather than publishing them over the editor on Resume.
-  if (context.state.fileByPath(path)?.fileId === manifest.target &&
-    await rewriteStorm(context, { ...change, file_id: manifest.target }, path)) return "skipped";
-  if (context.state.data.paused[manifest.target] !== undefined) return "skipped";
-  context.state.data.paused[manifest.target] = { path, remote: true };
-  await context.state.save();
-  context.host.log(`pull decision=paused reason=peer_rewrite_storm file=${manifest.target} seq=${change.seq} duration_ms=${context.now() - started} budget_ms=${ANSWER_MS}`);
-  context.host.notify(pausedNotice(path));
-  return "skipped";
+  const turn = pauseTurn(manifest.target);
+  if (pendingPublication(context, turn)) {
+    context.host.log(`pull decision=waiting reason=merge_commit file=${manifest.target} seq=${change.seq}`);
+  }
+  return serialPublication(context, turn, async (): Promise<ApplyResult> => {
+    const path = context.state.pathByFileId(manifest.target) ?? manifest.path;
+    assertSyncPath(path, context.state.data.syncFolders);
+    // The editor can detect the collision first. The author of the automatic
+    // answer still resumes as that author: preserve its held bytes beside the
+    // editor's note, rather than publishing them over the editor on Resume.
+    if (context.state.fileByPath(path)?.fileId === manifest.target &&
+      await rewriteStorm(context, { ...change, file_id: manifest.target }, path)) return "skipped";
+    if (context.state.data.paused[manifest.target] !== undefined) return "skipped";
+    context.state.data.paused[manifest.target] = { path, remote: true };
+    await context.state.save();
+    context.host.log(`pull decision=paused reason=peer_rewrite_storm file=${manifest.target} seq=${change.seq} duration_ms=${context.now() - started} budget_ms=${ANSWER_MS}`);
+    context.host.notify(pausedNotice(path));
+    return "skipped";
+  });
 }
 
 /**
@@ -3409,7 +3421,11 @@ async function resolve(
         // enqueue a push during commit, and that push must inherit this merge's
         // receipt rather than publish the new bytes onto the old parent.
         context.host.log(`pull decision=publishing reason=merge_receipt file=${change.file_id} seq=${change.seq}`);
-        const settled = await serialPublication(context, localPath, async (): Promise<ApplyResult> => {
+        const commit = async (): Promise<ApplyResult> => {
+          if (context.state.data.paused[change.file_id] !== undefined) {
+            await writer.abort();
+            return "skipped";
+          }
           const stat = await commitMarked(context, change.file_id, localPath, () => writer.commit(context.now(), mine));
           tally.left = stamp(stat);
           context.written.add(`${stat.path}:${stat.mtime}:${stat.size}`);
@@ -3460,7 +3476,10 @@ async function resolve(
           }
           context.host.log(`pull decision=merged file=${change.file_id} seq=${change.seq} duration_ms=${context.now() - started} announced=${ours}`);
           return "merged";
-        });
+        };
+        const settled = await serialPublication(context, localPath, () =>
+          serialPublication(context, pauseTurn(change.file_id), commit));
+        if (settled === "skipped") return settled;
         await retireLostFolders(context, baseManifest.path, target, target === here ? theirManifest.path : here);
         return settled;
       }

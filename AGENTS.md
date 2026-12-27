@@ -456,8 +456,9 @@ The owner merges.
    one phone, with their outcomes recorded in `docs/validation-runs/`. From
    v1.1.12 the phone may be an Android emulator running the official Obsidian
    app (owner ruling, 2026-11-02); its rows then name that class, never
-   "phone". Nothing else completes it, and the reviewer may demand that record
-   for a verdict.
+   "phone". For physical iPhone evidence, follow the direct connection
+   requirements in `docs/validation.md`. Nothing else completes it, and
+   the reviewer may require the run record for a verdict.
 8. **Prove server release controls** for an automatic-release change per
    `docs/release.md`.
 9. **Owner comments** are answered with reproduction, not assertion.
@@ -510,8 +511,8 @@ signature and nothing after it.
   short front door and links to it -- and the image files are committed under
   `docs/assets/` as PNG, never generated at build time.
   `docs/captures/README.md` is the convention: what each capture must show,
-  the numbering, and the redaction rules. A PR that changes what either
-  surface renders asks the owner for a fresh capture and says so in its body.
+  the numbering, and the redaction rules. When a PR changes the visible UI,
+  refresh affected captures during validation and list them in the PR body.
 - Numbers in docs are reproducible: every figure names the command that
   produced it.
 

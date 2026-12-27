@@ -83,9 +83,12 @@ a failure merely to pass the same result.
 
 The implementation campaign uses approved disposable servers, accounts, volumes,
 grants and vaults. Desktop and emulator fixture pairing may be driven through
-the isolated lab; the user enters all physical-phone pairing codes. Physical
-phone availability is not yet confirmed, so those rows remain NOT_RUN until an
-identified physical device participates. Emulator results cannot close them.
+the isolated lab. For iPhone runs, follow the
+[direct device procedure](../validation.md#physical-iphone-validation).
+Keep pairing codes inside the trusted flow. On other physical phones,
+the user enters the pairing code.
+Physical rows remain NOT_RUN until the required hardware participates.
+Emulator results cannot close them.
 Bounded stage-split and CLI-latency measurement on an isolated representative
 arm64 server is in scope through documented access. It authorizes no production
 deployment, restart or configuration change. Host privilege, destructive fault
@@ -256,9 +259,11 @@ the authorized deployment workflow converge it.
 
 **Shared bootstrap proof, required in PR-4a and deferred deployment.**
 Begin with neither a content account nor a management grant. Exercise the actual
-protected setup-token handoff or documented native owner-input fallback, expire
-an abandoned handoff and interrupt first setup once. Prove secret material never
-reaches agent output, and resumption does not blindly repeat enrollment.
+protected setup-token handoff. If unavailable on iPhone, record `needs_action`
+and leave the run incomplete. Other platforms may use the documented native
+owner-input fallback. Expire an abandoned handoff and interrupt first setup
+once. Prove secret material never reaches agent output, and resumption does
+not blindly repeat enrollment.
 Include interruption after durable server enrollment but before native credential
 persistence. Inventory cannot recover the lost secret: require `needs_action`,
 exact orphan attribution and one explicitly approved native recovery enrollment.
@@ -287,7 +292,9 @@ separate runs. Resume safely without duplicate active identities or content loss
 An administration-only agent can guide/observe the operation but cannot supply
 vault-key approval. After success, restart the app and exchange two sentinel edits
 in both directions. Approval or URI launch alone fails this scenario. Record
-mobile human actions and P04/P05 timing independently.
+native actions, approval waits and P04/P05 timing separately. Preserve
+human effort measurements where applicable. Automation time cannot
+establish human effort.
 
 ### V08 — Device management and effective policy
 
@@ -487,8 +494,8 @@ duration and budget agree. Credentials, recovery phrases and private notes never
 appear in recorded evidence. Server/administration logs and ordinary MCP output
 remain content-blind. Synthetic sentinel names/text may appear in client-side
 captures needed to prove native rendering; clearly label that fixture data.
-Capture real screens under the repository's capture/redaction rules; obtain
-fresh owner captures for changed plugin/dashboard surfaces as required by AGENTS.
+Capture real screens under the repository's capture and redaction rules.
+Refresh changed plugin and dashboard views during the run.
 
 ### V18 — Upgrade, rollback limits and graceful server lifecycle (deferred #260)
 
@@ -684,7 +691,7 @@ stays outside the repository; publish sanitized observations and checksums.
 
 Each scenario record includes:
 
-- Scenario/run ID, operator/reviewer role and selected capability.
+- Scenario/run ID, execution method, runner and reviewer roles, and selected capability.
 - Applicable security-gate IDs, threat boundary, least-privilege test identity,
   control client and independently authorized observer; approved isolation model
   and residual limits. Record which protections stayed enabled during timing.

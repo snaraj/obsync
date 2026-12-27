@@ -37,6 +37,24 @@ iPhone or iPad, and Android. Use either the Kubernetes chart or Docker
 Compose. Compose works without a cluster. Any deployment meeting the
 private routing requirements above can be used.
 
+## Physical iPhone validation
+
+For new iPhone runs, connect the authorized test iPhone directly by USB.
+Use unattended native UI automation to operate the official Obsidian app
+on that device. Exercise the visible controls in a disposable vault.
+Keep sync on the private HTTPS route each scenario specifies. The cable
+controls the test and provides no evidence about network reachability.
+
+Match both native pairing screens and require approval in the client
+that holds the vault key. Preserve consent and recovery checks. Verify
+visible results and compare synced bytes on both devices. A launch or
+screenshot alone proves neither. Record the build, actions, timings and
+[redacted captures](captures/README.md).
+
+Do not use screen mirroring or fall back to manual input. If direct
+control, authorization or evidence is missing, stop and record the gap.
+Retain failed attempts and mark unexecuted steps `not attempted`.
+
 ## Install through the production path
 
 On each required platform, open the intended vault and use Settings →
@@ -209,7 +227,7 @@ readiness for the scenarios it covers:
 
 | Route | Terminator | Reachability | Proven continuously by |
 | --- | --- | --- | --- |
-| The Kubernetes route | an in-cluster TLS terminator the deployer trusts, in front of the pod, as `docs/kubernetes.md` builds one; `OBSYNC_EDGE=none`. A deployment's own tuple (proxy, route, certificate) stays with whoever runs it, not here | private: the LAN, or a private route (a VPN or an overlay network) back to it; no public application, no access broker | `.github/workflows/helm-e2e.yml` on every pull request: the chart, the terminator and an API device flow on a throwaway cluster. Real devices on that route: V1-V14, by hand, in a run record |
+| The Kubernetes route | an in-cluster TLS terminator the deployer trusts, in front of the pod, as `docs/kubernetes.md` builds one; `OBSYNC_EDGE=none`. A deployment's own tuple (proxy, route, certificate) stays with whoever runs it, not here | private: the LAN, or a private route (a VPN or an overlay network) back to it; no public application, no access broker | `.github/workflows/helm-e2e.yml` on every pull request: the chart, the terminator and an API device flow on a throwaway cluster. Record V1–V14 separately on real devices |
 | Docker Compose | Caddy in `deploy/compose`, `OBSYNC_EDGE=none` | private name, private CA, published only on the chosen `OBSYNC_BIND_ADDRESS` | `scripts/ci/compose-smoke.sh` and `.github/workflows/compose-e2e.yml`, on every pull request |
 
 A Compose server satisfies every V scenario and every J journey on this page.
@@ -232,8 +250,8 @@ phone. Real devices are what the run records are for. The
 Compose path's "no public exposure" is an assertion and not a hope: the smoke reads back the
 `HostIp` Docker published 80 and 443 on and refuses any address but the one
 `OBSYNC_BIND_ADDRESS` selected, and refuses the compose file itself if that
-variable is optional. V15 is where a person confirms on real devices what
-that smoke proves on a runner.
+variable is optional. Verify V15 separately on the physical iPhone and
+the second machine.
 
 Every run records device models, OS versions, app versions, the server
 commit, and timings in one file per run under
