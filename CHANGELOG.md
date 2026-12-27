@@ -9,6 +9,7 @@ advances exactly one SemVer step -- one patch, one minor, or one major
 
 ### Fixed
 
+- When you expand the folder selection to include a moved note, obsync checks the incoming changes for the move before requesting the file record again (#422).
 - A note paused on another device could still change as this device reconnected with an offline edit. A queued merge now leaves a paused note alone until Resume. If the write has already started, it finishes before the pause takes effect. Both edits remain in version history (#421).
 - A folder whose capitalisation was changed on another device, and then changed back on a computer, no longer leaves the folder inside it recorded twice. A later sync could have removed that inner folder from your other devices. A device now keeps one record per folder. A doubled record saved by an earlier version is settled at the next sync by the name the vault shows, never by removing anything on your other devices; when the vault shows both names or neither, obsync changes nothing and says so (#375).
 - When two devices edit one note at the same time and obsync keeps several copies, it shows one notice for that note that counts them, instead of one long notice per copy covering the note on a phone. Show sync status still names every copy (#340).

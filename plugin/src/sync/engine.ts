@@ -990,6 +990,9 @@ export class SyncEngine {
    */
   private readonly retiredHeld = new Set<string>();
   private caughtUp = false;
+  /** Versions moved back into the selection during this replay (#422). */
+  private rejoined?: Map<string, string>;
+  private awaitingMove = false;
   /** Echo marks already armed at the previous scan: what this one expires. */
   private echoSweep = new Set<string>();
   /** The failed-folder-post notice is shown once per engine, like every other. */
@@ -1296,6 +1299,8 @@ export class SyncEngine {
       deviceNameFor: (id) => deviceNames.get(id) ?? "another device",
     };
     this.caughtUp = false;
+    this.rejoined = new Map();
+    this.awaitingMove = false;
     this.retiredHeld.clear();
     this.running = true;
     // Armed before the pass that would publish what it holds (`survey`).
@@ -2090,6 +2095,7 @@ export class SyncEngine {
     delete context.state.data.departed[fileId];
     this.saveMoved(context);
     if (context.state.pathByFileId(fileId) !== undefined) return "held_elsewhere";
+    if (context.state.data.replaying !== null) this.rejoined?.set(fileId, away.versionId);
     context.state.setFile(path, { fileId, versionId: away.versionId, mtime: -1, size, sha256: "" });
     this.renames.add(path);
     this.enqueue(path);
@@ -3123,7 +3129,7 @@ export class SyncEngine {
         if (this.restoreDue !== null) await this.track(this.recover(context, this.restoreDue));
         if (!live()) return;
         // A Sync now waiting on the feed is asked for at once too (`readFeed`).
-        const quick = !this.feedAnswered || this.feedAsks.length > 0;
+        const quick = this.awaitingMove || !this.feedAnswered || this.feedAsks.length > 0;
         const drop = new AbortController();
         this.poll = quick ? null : { sent: this.nowFn(), drop };
         this.reading = quick;
@@ -3147,7 +3153,7 @@ export class SyncEngine {
         // before anything the read brought is applied.
         if (this.restoreDue !== null) continue;
         await this.track(this.applyPage(context, page));
-        this.answerFeed(sent);
+        if (!this.awaitingMove) this.answerFeed(sent);
       } catch (error) {
         this.poll = null;
         this.reading = false;
@@ -3285,9 +3291,9 @@ export class SyncEngine {
           this.absent = false;
           this.accepted(false);
           await this.track(this.applyPage(context, page));
-          this.answerFeed(sent);
+          if (!this.awaitingMove) this.answerFeed(sent);
           changes += page.changes.length;
-          behind = page.seq < page.head_seq;
+          behind = this.awaitingMove || page.seq < page.head_seq;
         }
         context.host.log(`feed decision=read_beside changes=${changes} seq=${context.state.data.lastSeq} duration_ms=${this.nowFn() - started}`);
       }
@@ -3486,7 +3492,7 @@ export class SyncEngine {
     const held = records.find((entry) => entry.reason === "active_editor")?.path;
     const checking = Math.min(work, this.checking.size);
     const on = this.pressWaits;
-    if (work > 0 || (this.running && !this.feedAnswered) || on !== null) {
+    if (work > 0 || (this.running && (!this.feedAnswered || this.awaitingMove)) || on !== null) {
       return {
         kind: "syncing",
         pending: work,
@@ -3902,9 +3908,16 @@ export class SyncEngine {
     if (replayed > 0) context.host.log(`feed decision=skipped reason=seen_before_restore entries=${replayed}`);
     if (deferredRetries > 0) context.host.log(`feed decision=retry_coalesced reason=later_page_record retries_saved=${deferredRetries}`);
     if (!this.caughtUp && page.seq >= page.head_seq) {
-      await this.releaseRetired(context);
-      await this.returnLost(context);
-      this.release("caught_up");
+      const rejoined = this.rejoined;
+      this.rejoined = undefined;
+      const moving = this.awaitingMove || (rejoined !== undefined && rejoined.size > 0);
+      if (!moving) await this.releaseRetired(context);
+      this.awaitingMove = false;
+      await this.returnLost(context, rejoined);
+      if (!this.awaitingMove && this.running) {
+        if (moving) await this.releaseRetired(context);
+        this.release("caught_up");
+      }
     }
     // A PAGE THAT WROTE NOTHING HERE WAITS FOR THE NEXT SAVE (issue #274).
     // An uploading device reads its own versions back all the way through its
@@ -4081,7 +4094,7 @@ export class SyncEngine {
    * note held at that version, one that left and is still out of the
    * selection, or one whose last version was a deletion.
    */
-  private returnLost(context: SyncContext): Promise<void> {
+  private returnLost(context: SyncContext, rejoined?: Map<string, string>): Promise<void> {
     const lost = context.state.data.replaying;
     if (lost === null) return Promise.resolve();
     if (Object.keys(lost.notes).length === 0) {
@@ -4098,6 +4111,23 @@ export class SyncEngine {
         if (!this.running) return;
         const before = held(fileId);
         if (before !== versionId && context.state.data.departed[fileId] === undefined) {
+          // A move posted while this page was in flight can be one echo
+          // ahead of it. Keep its replay entry for one more catch-up.
+          // An empty answer after a rollback still takes the normal read.
+          if (before !== undefined && rejoined?.get(fileId) === versionId) {
+            const path = context.state.pathByFileId(fileId);
+            const record = path === undefined ? undefined : context.state.fileByPath(path);
+            if (path !== undefined && record !== undefined) {
+              const stat = await context.host.stat(path).catch(() => null);
+              if (!this.running || this.contextValue !== context || context.state.data.replaying !== lost) return;
+              if (stat?.path === path && stat.size === record.size && stat.mtime === record.mtime &&
+                record.fileId === fileId && record.versionId === before && context.state.pathByFileId(fileId) === path &&
+                context.state.fileByPath(path) === record && lost.notes[fileId] === versionId) {
+                this.awaitingMove = true;
+                continue;
+              }
+            }
+          }
           const started = context.now();
           let outcome: string;
           this.returning.add(versionId);
@@ -4117,6 +4147,7 @@ export class SyncEngine {
         // And one whose read the stop cut short is asked for again then too.
         if (this.running) delete lost.notes[fileId];
       }
+      if (this.awaitingMove) return;
       context.state.data.replaying = null;
       await context.state.save();
     });

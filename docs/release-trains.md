@@ -15,7 +15,7 @@ for the evidence required before a release is complete.
 | [v1.1.10](https://github.com/snaraj/obsync/milestone/39) | Maintenance: dependency updates, CI flake repairs, dashboard language and control contrast, neutral documentation, comment cleanup outside the plugin | #328, #338, #341, #343, #359, #360, #361, #366 |
 | [v1.1.11](https://github.com/snaraj/obsync/milestone/40) | Force sync with the server, a copyable recovery backup with a direct way back to the encryption upgrade, and pairing again after a missed encryption upgrade | #364, #369, #370 |
 | [v1.1.12](https://github.com/snaraj/obsync/milestone/41) | Pairing again after a rotation without a false upload question, and the mobile harness tests' disk-space dependence | #373, #376 |
-| [v1.1.13](https://github.com/snaraj/obsync/milestone/34) | One folder record per folder id, conflict notices grouped per note, a too-large file refused before upload, plain HTTP refused at the transport, a stopped status, a revoked device's addresses deleted after 30 days, quieter server logs, the Node and Rust builder images, and a peer pause during an offline edit | #321, #330, #340, #341, #375, #386, #387, #419 (dependency PRs #392 and #395), #421 |
+| [v1.1.13](https://github.com/snaraj/obsync/milestone/34) | One folder record per folder id, conflict notices grouped per note, a too-large file refused before upload, plain HTTP refused at the transport, a stopped status, a revoked device's addresses deleted after 30 days, quieter server logs, the Node and Rust builder images, a peer pause during an offline edit, and folder selection changes | #321, #330, #340, #341, #375, #386, #387, #419 (dependency PRs #392 and #395), #421, #422 |
 | [v1.1.14](https://github.com/snaraj/obsync/milestone/35) | Management authentication, device lifecycle, MCP observe, pairing confirmation and physical-phone blind-start/readback evidence, remaining concurrent-input timing, and final integrated acceptance | [#254](https://github.com/snaraj/obsync/issues/254): phone acceptance (from #290, #314, #339), roadmap features (from #256, #258, #261), closing evidence (from #262) |
 | [v1.1.15](https://github.com/snaraj/obsync/milestone/32) | Deferred export, backup/recovery and co-editing engine | [#254](https://github.com/snaraj/obsync/issues/254): roadmap features (from #260, #315, #317) |
 | [v1.1.16](https://github.com/snaraj/obsync/milestone/36) | Large-file limits, mobile streaming and measured device ceilings | [#254](https://github.com/snaraj/obsync/issues/254): large files (from #331, #332) |
@@ -103,6 +103,12 @@ edit (#421). Check that a queued merge leaves the paused bytes alone,
 that an active write finishes before the pause, and that both versions
 remain available after a restart and Resume.
 
+For #422, move a note outside the synced folders, then expand the selection
+to include its new location. Check that both devices show one note with
+the same history. When the move completes during replay, verify that sync
+avoids fetching the same file record again and still recovers a missing
+version.
+
 The build updates (#419) replace #372 and #381. The Rust builder uses
 the 1.100.1 version requested in #392 with a refreshed image digest.
 Node 26.15.1 supersedes 26.15.0 from #395 and includes npm 11.21.3.
@@ -181,6 +187,6 @@ the [acceptance plan](validation-plans/cli-mcp-v1.1.6.md). Deferred capabilities
 remain visibly unsupported until delivered. No unit-test or CI result substitutes
 for a required live observation.
 
-Later additions, moves, deferrals or renumbering require owner agreement on the
-exact issue list, recorded here and in the milestones, per [AGENTS.md](https://github.com/snaraj/obsync/blob/main/AGENTS.md).
-Newly discovered work remains explicitly unassigned until that decision.
+Record fixes found during release testing here and in the active milestone.
+The [release rules](https://github.com/snaraj/obsync/blob/main/AGENTS.md)
+cover scope changes and acceptance.
