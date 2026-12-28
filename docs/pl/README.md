@@ -16,47 +16,19 @@ telefonie. Bez abonamentu i bez konta gdziekolwiek indziej.
 
 ## Instalacja
 
+> - Najpierw utwórz kopię zapasową sejfu. Poza tym urządzeniem zachowaj pełną kopię do odzyskiwania danych, w tym oznaczenie formatu `obsync-recovery-v2` i wszystkie 24 słowa.
+> - Nigdy nie używaj jej obok innej synchronizacji (Obsidian Sync, folder w chmurze, inna wtyczka) na jednym sejfie.
+
+Domyślnie synchronizuje się cały sejf. Najpierw wybierz foldery. Jeśli sejf już istnieje, sprawdź opcje odzyskiwania. Wklej zapisaną kopię, by ją potwierdzić. Nie wysyłaj kodu ani linku pocztą lub na czacie. Sprawdź urządzenie i sejf. [Szybki start](../quickstart.md#existing-vaults-and-key-changes)
+
 Zainstaluj wtyczkę przez **Ustawienia → Wtyczki społeczności → Przeglądaj**.
 Wyszukaj **Self Hosted Private Sync** (identyfikator wtyczki
 `obsync-private-sync`). Wymaga Obsidiana 1.13.0 lub nowszego. Jej ustawienia
 otwierają się przewodnikiem konfiguracji, jedno kliknięcie dalej.
 
-> - Synchronizuje się z serwerem, który prowadzisz **Ty**: bez usługi hostowanej, bez konta gdziekolwiek indziej.
-> - Najpierw utwórz kopię zapasową sejfu. Poza tym urządzeniem zachowaj pełną kopię do odzyskiwania danych, w tym oznaczenie formatu `obsync-recovery-v2` i wszystkie 24 słowa.
-> - Nigdy nie używaj jej obok innej synchronizacji (Obsidian Sync, folder w chmurze, inna wtyczka) na jednym sejfie.
 > - Młode oprogramowanie: przeczytaj wpis [`CHANGELOG.md`](../../CHANGELOG.md) dotyczący Twojej wersji, zaktualizuj każde urządzenie i wiedz, co objął każdy [przebieg walidacyjny](../validation-runs/).
 
 ![Ustawienia wtyczki otwierają się sekcją Get started: wiersz Setup guide z przyciskiem Open the guide, nad polem Server URL](../assets/settings-get-started.png)
-
-## Znajdź to, czego potrzebujesz
-
-Każda strona jest też w [serwisie dokumentacji](https://snaraj.github.io/obsync/).
-Strony, do których prowadzą linki, są po angielsku.
-
-**Korzystanie z obsync**
-
-[Wybierz konfigurację](../setup.md) · [Codzienne użytkowanie](../daily-use.md) · [Konflikty](../conflicts.md) · [Odzyskiwanie](../recovery.md)
-
-**Prowadzenie serwera**
-
-[Uruchamianie serwera](../server.md) · [Kubernetes](../kubernetes.md) · [Panel](../dashboard.md)
-
-**Zaufanie i prywatność**
-
-[Model zagrożeń](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[wszystkie strony](../README.md)
-
-## Do czego ta wtyczka ma dostęp
-
-- **Twój serwer i nic więcej.** Każde żądanie trafia pod **Server URL**, który wpisujesz; żadnej telemetrii, żadnego podmiotu trzeciego.
-- **Konto na tym serwerze**, zakładane z tokenu konfiguracji; Twoje konto Obsidiana nie odgrywa tu żadnej roli.
-- **Wydania GitHub, przez Obsidiana**, do instalacji i aktualizacji; dodatkowe zasoby wydania Obsidian ignoruje.
-- **Lista plików Twojego sejfu**, aby zdecydować, co synchronizować; pomija foldery ukryte (`.obsidian`, `.git`) i te będące dowiązaniami symbolicznymi.
-- **Schowek, wyłącznie do zapisu**, przez **Copy code** i **Copy link** w **Pair a new device**; nigdy nie jest odczytywany.
-- **Twoja przeglądarka, gdy poprosisz o przewodnik konfiguracji.** Otwiera się w niej przewodnik projektu; sama wtyczka niczego nie wysyła.
-
-Co serwer może, a czego nie może zobaczyć: [`SECURITY.md`](../../SECURITY.md) i [model zagrożeń](../threat-model.md).
 
 ## Zacznij synchronizować
 
@@ -76,12 +48,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Uruchom serwer:**
+**2.** Podaj zweryfikowany skrót, nazwę serwera, adres i dwa limity, których suma mieści się na dysku. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -101,6 +75,8 @@ odzyskiwania:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Gdy kontener jest zatrzymany (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -110,17 +86,38 @@ urządzenie ([jak](../server.md#trust-the-certificate-authority-once-per-device)
 Zainstaluj wtyczkę, a potem postępuj według [Szybkiego startu](../quickstart.md):
 skonfiguruj pierwsze urządzenie, a następnie sparuj pozostałe.
 
+Usunięcia też się synchronizują. Sparuj drugie urządzenie w ciągu dziesięciu minut i zatwierdź tylko wtedy, gdy zgadza się wszystkie sześć cyfr. Utwórz notatkę testową, zmień ją na drugim urządzeniu i sprawdź zmianę na pierwszym.
+
 Masz już HTTPS przed serwerem, z proxy albo z tunelu, któremu ufasz? Uruchom
 zamiast tego [goły serwer](../server.md#already-have-a-tls-terminator-docker).
 
+## Znajdź to, czego potrzebujesz
+
+Każda strona jest też w [serwisie dokumentacji](https://snaraj.github.io/obsync/).
+Strony, do których prowadzą linki, są po angielsku.
+
+[Wybierz konfigurację](../setup.md) · [Codzienne użytkowanie](../daily-use.md) · [Konflikty](../conflicts.md) · [Odzyskiwanie](../recovery.md)
+
+[Uruchamianie serwera](../server.md) · [Kubernetes](../kubernetes.md) · [Panel](../dashboard.md)
+
+[Model zagrożeń](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[wszystkie strony](../README.md)
+
+## Do czego ta wtyczka ma dostęp
+
+- **Twój serwer i nic więcej.** Każde żądanie trafia pod **Server URL**, który wpisujesz; żadnej telemetrii, żadnego podmiotu trzeciego.
+- **Konto na tym serwerze**, zakładane z tokenu konfiguracji; Twoje konto Obsidiana nie odgrywa tu żadnej roli.
+- **Wydania GitHub, przez Obsidiana**, do instalacji i aktualizacji; dodatkowe zasoby wydania Obsidian ignoruje.
+- **Lista plików Twojego sejfu**, aby zdecydować, co synchronizować; pomija foldery ukryte (`.obsidian`, `.git`) i te będące dowiązaniami symbolicznymi.
+- **Schowek, wyłącznie do zapisu**, przez **Copy code** i **Copy link** w **Pair a new device**; nigdy nie jest odczytywany.
+- **Twoja przeglądarka, gdy poprosisz o przewodnik konfiguracji.** Otwiera się w niej przewodnik projektu; sama wtyczka niczego nie wysyła.
+
+[Prywatność](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Wersje
 
-Wydanie LATEST to najnowszy tag na
-[stronie Releases](https://github.com/snaraj/obsync/releases/latest). To je
-Obsidian instaluje i do niego aktualizuje. `main` to EDGE: praca scalona, ale
-jeszcze niewydana, dla osób budujących ze źródeł. Nie ma kanału beta ani
-tagów przedpremierowych. Sekcja „Unreleased” w dzienniku zmian opisuje, co
-jest w EDGE.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Pytania, błędy i bezpieczeństwo
 

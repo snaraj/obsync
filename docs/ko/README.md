@@ -11,28 +11,67 @@
 
 ## 설치
 
-**설정 → 커뮤니티 플러그인 → 탐색**에서 플러그인을 설치하세요. **Self Hosted Private Sync**(플러그인 ID `obsync-private-sync`)를 검색합니다. Obsidian 1.13.0 이상이 필요합니다. 플러그인 설정은 설정 가이드로 시작하며, 버튼 한 번이면 열립니다.
-
-> - **당신이** 직접 운영하는 서버와 동기화합니다. 호스팅 서비스도, 다른 어딘가의 계정도 없습니다.
 > - 먼저 보관함을 백업하세요. 형식 표시 `obsync-recovery-v2` 및 24개 단어를 모두 포함한 복구용 백업 전체를 이 기기 외부에 보관하세요.
 > - 하나의 보관함에서 다른 동기화 수단(Obsidian Sync, 클라우드 폴더, 또 다른 플러그인)과 나란히 쓰지 마세요.
+
+기본값은 보관함 전체입니다. 설정 전에 폴더를 선택하세요. 기존 보관함이라면 복구 방법을 확인하세요. 저장한 백업을 다시 붙여 넣어 확인하세요. 코드나 링크를 이메일이나 채팅으로 보내지 마세요. 기기와 보관함을 확인하세요. [빠른 시작](../quickstart.md#existing-vaults-and-key-changes)
+
+**설정 → 커뮤니티 플러그인 → 탐색**에서 플러그인을 설치하세요. **Self Hosted Private Sync**(플러그인 ID `obsync-private-sync`)를 검색합니다. Obsidian 1.13.0 이상이 필요합니다. 플러그인 설정은 설정 가이드로 시작하며, 버튼 한 번이면 열립니다.
+
 > - 아직 어린 소프트웨어입니다. 쓰는 버전의 [`CHANGELOG.md`](../../CHANGELOG.md) 항목을 읽고, 모든 기기를 업데이트하고, 각 [검증 실행](../validation-runs/)이 무엇을 다뤘는지 알아 두세요.
 
 ![Get started로 시작하는 플러그인 설정: Server URL 입력란 위에 Setup guide 행과 그 행의 Open the guide 버튼이 있습니다](../assets/settings-get-started.png)
+
+## 동기화 시작하기
+
+빠짐없이 갖춘 가장 짧은 경로는, 이 저장소를 체크아웃해 자신의 네트워크에서 Caddy와 함께 Compose를 쓰는 것입니다. 어느 네트워크에서나 HTTPS를 쓸 수 있고, 도메인도 어디의 계정도 필요 없습니다. [같은 네트워크, 단계별로](../same-network.md)가 모든 화면과 함께 이 경로를 안내합니다. 아래의 `vX.Y.Z`는 설치하려는 릴리스, 즉 [Releases 페이지](https://github.com/snaraj/obsync/releases/latest)의 최신 태그로 바꾸세요.
+
+**1. 이미지를 검증합니다.** 그다음 검증이 출력한 다이제스트를 그대로 실행합니다:
+
+```sh
+cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
+  --certificate-identity https://github.com/snaraj/obsync/.github/workflows/release-publisher.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+**2.** 예시를 검증한 다이제스트, 호스트 이름, 주소, 저장 용량 한도 두 개로 바꾸세요. 두 한도의 합은 디스크 여유 공간을 넘지 않아야 합니다. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
+
+```sh
+OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
+  OBSYNC_HOST=sync.example.org \
+  OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
+  docker compose -f deploy/compose/docker-compose.yml up -d
+```
+
+`OBSYNC_HOST`는 기기에 입력할 이름입니다. 자신의 네트워크 안에서만 풀리면 됩니다. `OBSYNC_BIND_ADDRESS`는 포트 80과 443이 게시되는 주소입니다. 바인드 주소는 출발지가 아니라 목적지 인터페이스를 제한하므로, 누가 여기에 닿을지는 방화벽이 결정합니다. 선택하기 전까지 Compose는 시작되지 않습니다.
+
+**3. 설정 토큰을 읽습니다.** 첫 부팅 때 서버는 설정 토큰을 발급해 저널 볼륨에 모드 0600으로 기록하며, 로그에는 절대 남기지 않습니다. 이 토큰은 계정을 한 번 만들고, 그 뒤에도 대시보드의 복구용 로그인으로 남습니다. 복구 문구만큼 소중히 보관하세요:
+
+```sh
+docker exec obsync-obsync-1 obsyncd setup-token
+```
+
+컨테이너가 중지된 경우 (POSIX)
+
+```sh
+docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
+```
+
+**4. 각 기기를 설정합니다.** 서버의 인증서를 한 번 신뢰합니다([방법](../server.md#trust-the-certificate-authority-once-per-device)). 플러그인을 설치한 다음 [빠른 시작](../quickstart.md)을 따라 첫 기기를 설정하고, 나머지 기기를 페어링합니다.
+
+삭제도 동기화됩니다. 10분 이내에 두 번째 기기를 연결하고 양쪽 화면의 여섯 자리 숫자가 모두 일치할 때만 승인하세요. 테스트 노트를 만들고 두 번째 기기에서 수정한 뒤 첫 번째 기기에서 변경 사항을 확인하세요.
+
+신뢰하는 프록시나 터널이 이미 앞단에서 HTTPS를 제공하나요? 그렇다면 대신 [단독 서버](../server.md#already-have-a-tls-terminator-docker)를 실행하세요.
 
 ## 필요한 문서 찾기
 
 모든 페이지는 [문서 사이트](https://snaraj.github.io/obsync/)(영어)에도 있습니다.
 
-**obsync 사용하기**
-
 [구성 고르기](../setup.md) · [일상 사용](../daily-use.md) · [충돌](../conflicts.md) · [복구](../recovery.md)
 
-**서버 운영하기**
-
 [서버 실행하기](../server.md) · [Kubernetes](../kubernetes.md) · [대시보드](../dashboard.md)
-
-**신뢰와 개인정보**
 
 [위협 모델](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
 
@@ -47,48 +86,11 @@
 - **클립보드, 쓰기만 합니다.** **Pair a new device** 안의 **Copy code**와 **Copy link**만 쓰며, 절대 읽지 않습니다.
 - **설정 가이드를 요청할 때의 브라우저.** 프로젝트의 가이드가 브라우저에서 열립니다. 플러그인 자체는 아무것도 보내지 않습니다.
 
-서버가 볼 수 있는 것과 볼 수 없는 것: [`SECURITY.md`](../../SECURITY.md)와 [위협 모델](../threat-model.md).
-
-## 동기화 시작하기
-
-빠짐없이 갖춘 가장 짧은 경로는, 이 저장소를 체크아웃해 자신의 네트워크에서 Caddy와 함께 Compose를 쓰는 것입니다. 어느 네트워크에서나 HTTPS를 쓸 수 있고, 도메인도 어디의 계정도 필요 없습니다. [같은 네트워크, 단계별로](../same-network.md)가 모든 화면과 함께 이 경로를 안내합니다. 아래의 `vX.Y.Z`는 설치하려는 릴리스, 즉 [Releases 페이지](https://github.com/snaraj/obsync/releases/latest)의 최신 태그로 바꾸세요.
-
-**1. 이미지를 검증합니다.** 그다음 검증이 출력한 다이제스트를 그대로 실행합니다:
-
-```sh
-cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
-  --certificate-identity https://github.com/snaraj/obsync/.github/workflows/release-publisher.yml@refs/heads/main \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
-**2. 서버를 시작합니다:**
-
-```sh
-OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
-  OBSYNC_HOST=sync.example.org \
-  OBSYNC_BIND_ADDRESS=192.168.1.10 \
-  docker compose -f deploy/compose/docker-compose.yml up -d
-```
-
-`OBSYNC_HOST`는 기기에 입력할 이름입니다. 자신의 네트워크 안에서만 풀리면 됩니다. `OBSYNC_BIND_ADDRESS`는 포트 80과 443이 게시되는 주소입니다. 바인드 주소는 출발지가 아니라 목적지 인터페이스를 제한하므로, 누가 여기에 닿을지는 방화벽이 결정합니다. 선택하기 전까지 Compose는 시작되지 않습니다.
-
-**3. 설정 토큰을 읽습니다.** 첫 부팅 때 서버는 설정 토큰을 발급해 저널 볼륨에 모드 0600으로 기록하며, 로그에는 절대 남기지 않습니다. 이 토큰은 계정을 한 번 만들고, 그 뒤에도 대시보드의 복구용 로그인으로 남습니다. 복구 문구만큼 소중히 보관하세요:
-
-```sh
-docker exec obsync-obsync-1 obsyncd setup-token
-```
-
-```sh
-docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
-```
-
-**4. 각 기기를 설정합니다.** 서버의 인증서를 한 번 신뢰합니다([방법](../server.md#trust-the-certificate-authority-once-per-device)). 플러그인을 설치한 다음 [빠른 시작](../quickstart.md)을 따라 첫 기기를 설정하고, 나머지 기기를 페어링합니다.
-
-신뢰하는 프록시나 터널이 이미 앞단에서 HTTPS를 제공하나요? 그렇다면 대신 [단독 서버](../server.md#already-have-a-tls-terminator-docker)를 실행하세요.
+[개인정보 보호](../privacy.md) · [SECURITY.md](../../SECURITY.md)
 
 ## 버전
 
-LATEST 릴리스는 [Releases 페이지](https://github.com/snaraj/obsync/releases/latest)의 최신 태그입니다. Obsidian이 설치하고 업데이트하는 대상이 바로 이것입니다. `main`은 EDGE입니다. 병합됐지만 아직 릴리스되지 않은 작업으로, 소스에서 빌드하는 사람을 위한 것입니다. 베타 채널도, 프리릴리스 태그도 없습니다. 변경 기록의 Unreleased 섹션이 EDGE의 기록입니다.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## 질문, 버그, 보안
 

@@ -16,47 +16,19 @@ nessun account altrove.
 
 ## Installare
 
+> - Prima fai un backup del vault. Conserva fuori da questo dispositivo la copia di recupero completa, con il marcatore di formato `obsync-recovery-v2` e tutte le 24 parole.
+> - Non usarlo mai accanto a un'altra sincronizzazione (Obsidian Sync, una cartella cloud, un altro plugin) sullo stesso vault.
+
+Per impostazione predefinita si sincronizza l’intero vault. Scegli prima le cartelle. Per un vault esistente controlla il recupero. Conferma il backup incollando la copia salvata. Non inviare codice o link via email o chat. Verifica dispositivo e vault. [Avvio rapido](../quickstart.md#existing-vaults-and-key-changes)
+
 Installa il plugin da **Impostazioni → Plugin di terze parti → Sfoglia**.
 Cerca **Self Hosted Private Sync** (id del plugin `obsync-private-sync`).
 Serve Obsidian 1.13.0 o successivo. Le sue impostazioni si aprono con la guida
 alla configurazione, a un clic di distanza.
 
-> - Sincronizza con un server che gestisci **tu**: nessun servizio ospitato, nessun account altrove.
-> - Prima fai un backup del vault. Conserva fuori da questo dispositivo la copia di recupero completa, con il marcatore di formato `obsync-recovery-v2` e tutte le 24 parole.
-> - Non usarlo mai accanto a un'altra sincronizzazione (Obsidian Sync, una cartella cloud, un altro plugin) sullo stesso vault.
 > - Software giovane: leggi la voce del [`CHANGELOG.md`](../../CHANGELOG.md) per la tua versione, aggiorna ogni dispositivo e sappi che cosa ha coperto ogni [sessione di validazione](../validation-runs/).
 
 ![Le impostazioni del plugin si aprono con Get started: la riga Setup guide e il suo pulsante Open the guide, sopra il campo Server URL](../assets/settings-get-started.png)
-
-## Trova quello che ti serve
-
-Ogni pagina è anche sul [sito della documentazione](https://snaraj.github.io/obsync/).
-Le pagine collegate sono in inglese.
-
-**Usare obsync**
-
-[Scegli la tua configurazione](../setup.md) · [Uso quotidiano](../daily-use.md) · [Conflitti](../conflicts.md) · [Recupero](../recovery.md)
-
-**Gestire un server**
-
-[Avviare il server](../server.md) · [Kubernetes](../kubernetes.md) · [La dashboard](../dashboard.md)
-
-**Fiducia e privacy**
-
-[Modello delle minacce](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[tutte le pagine](../README.md)
-
-## A che cosa accede questo plugin
-
-- **Il tuo server, e nient'altro.** Ogni richiesta va all'indirizzo **Server URL** che digiti; niente telemetria, nessuna terza parte.
-- **Un account su quel server**, creato dal token di configurazione; il tuo account Obsidian non c'entra nulla.
-- **Le GitHub Releases, tramite Obsidian**, per installazione e aggiornamento; Obsidian ignora gli asset di release in più.
-- **L'elenco dei file del tuo vault**, per decidere che cosa sincronizzare; le cartelle nascoste (`.obsidian`, `.git`) e quelle che sono collegamenti simbolici vengono saltate.
-- **Gli appunti, solo in scrittura**, da **Copy code** e **Copy link** in **Pair a new device**; mai letti.
-- **Il tuo browser, quando chiedi la guida alla configurazione.** Lì si apre la guida del progetto; il plugin in sé non invia nulla.
-
-Che cosa il server può vedere e che cosa no: [`SECURITY.md`](../../SECURITY.md) e il [modello delle minacce](../threat-model.md).
 
 ## Iniziare a sincronizzare
 
@@ -77,12 +49,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Avvia il server:**
+**2.** Sostituisci gli esempi con il digest verificato, il nome del server, l’indirizzo e due limiti che insieme rientrino nello spazio disponibile. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -101,6 +75,8 @@ l'accesso di recupero alla dashboard. Custodiscilo come la frase di recupero:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+A contenitore fermo (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -110,17 +86,38 @@ volta sola ([come](../server.md#trust-the-certificate-authority-once-per-device)
 Installa il plugin, poi segui l'[avvio rapido](../quickstart.md): configura
 il primo dispositivo, poi abbina gli altri.
 
+Anche le eliminazioni si sincronizzano. Abbina il secondo dispositivo entro dieci minuti e conferma solo se le sei cifre coincidono. Crea una nota di prova, modificala sul secondo dispositivo e verifica il risultato sul primo.
+
 Hai già HTTPS davanti, con un proxy o un tunnel di cui ti fidi? Avvia invece
 il [server da solo](../server.md#already-have-a-tls-terminator-docker).
 
+## Trova quello che ti serve
+
+Ogni pagina è anche sul [sito della documentazione](https://snaraj.github.io/obsync/).
+Le pagine collegate sono in inglese.
+
+[Scegli la tua configurazione](../setup.md) · [Uso quotidiano](../daily-use.md) · [Conflitti](../conflicts.md) · [Recupero](../recovery.md)
+
+[Avviare il server](../server.md) · [Kubernetes](../kubernetes.md) · [La dashboard](../dashboard.md)
+
+[Modello delle minacce](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[tutte le pagine](../README.md)
+
+## A che cosa accede questo plugin
+
+- **Il tuo server, e nient'altro.** Ogni richiesta va all'indirizzo **Server URL** che digiti; niente telemetria, nessuna terza parte.
+- **Un account su quel server**, creato dal token di configurazione; il tuo account Obsidian non c'entra nulla.
+- **Le GitHub Releases, tramite Obsidian**, per installazione e aggiornamento; Obsidian ignora gli asset di release in più.
+- **L'elenco dei file del tuo vault**, per decidere che cosa sincronizzare; le cartelle nascoste (`.obsidian`, `.git`) e quelle che sono collegamenti simbolici vengono saltate.
+- **Gli appunti, solo in scrittura**, da **Copy code** e **Copy link** in **Pair a new device**; mai letti.
+- **Il tuo browser, quando chiedi la guida alla configurazione.** Lì si apre la guida del progetto; il plugin in sé non invia nulla.
+
+[Privacy](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Versioni
 
-La release LATEST è il tag più recente nella
-[pagina delle Releases](https://github.com/snaraj/obsync/releases/latest). È
-quella che Obsidian installa e a cui si aggiorna. `main` è EDGE: lavoro già
-unito ma non ancora rilasciato, per chi compila dal sorgente. Non c'è un
-canale beta né un tag di pre-release. La sezione «Unreleased» del changelog
-tiene traccia di EDGE.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Domande, bug e sicurezza
 

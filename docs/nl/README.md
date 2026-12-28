@@ -16,48 +16,19 @@ nergens anders een account.
 
 ## Installeren
 
+> - Maak eerst een back-up van je kluis. Bewaar de volledige herstelkopie buiten dit apparaat, inclusief de formaataanduiding `obsync-recovery-v2` en alle 24 woorden.
+> - Draai hem nooit naast een andere synchronisatie (Obsidian Sync, een cloudmap, een andere plugin) op één kluis.
+
+Standaard wordt de hele kluis gesynchroniseerd. Kies vooraf de mappen. Bekijk bij een bestaande kluis eerst de herstelopties. Plak de opgeslagen back-up terug ter bevestiging. Deel de code of link nooit via e-mail of chat. Controleer het apparaat en de kluis. [Snelstart](../quickstart.md#existing-vaults-and-key-changes)
+
 Installeer de plugin via **Instellingen → Externe plug-in → Doorbladeren**.
 Zoek naar **Self Hosted Private Sync** (plugin-id `obsync-private-sync`). Hij
 heeft Obsidian 1.13.0 of nieuwer nodig. Zijn instellingen openen met de
 installatiegids, één klik verderop.
 
-> - Hij synchroniseert met een server die **jij** draait: geen gehoste dienst, nergens anders een account.
-> - Maak eerst een back-up van je kluis. Bewaar de volledige herstelkopie buiten dit apparaat, inclusief de formaataanduiding `obsync-recovery-v2` en alle 24 woorden.
-> - Draai hem nooit naast een andere synchronisatie (Obsidian Sync, een cloudmap, een andere plugin) op één kluis.
 > - Jonge software: lees het item in [`CHANGELOG.md`](../../CHANGELOG.md) voor jouw versie, werk elk apparaat bij en weet wat elke [validatierun](../validation-runs/) heeft gedekt.
 
 ![De instellingen van de plugin openen met Get started: de rij Setup guide en de knop Open the guide, boven het veld Server URL](../assets/settings-get-started.png)
-
-## Vind wat je zoekt
-
-Elke pagina staat ook op de
-[documentatiesite](https://snaraj.github.io/obsync/). De gelinkte pagina's
-zijn in het Engels.
-
-**obsync gebruiken**
-
-[Kies je opzet](../setup.md) · [Dagelijks gebruik](../daily-use.md) · [Conflicten](../conflicts.md) · [Herstel](../recovery.md)
-
-**Een server draaien**
-
-[De server draaien](../server.md) · [Kubernetes](../kubernetes.md) · [Het dashboard](../dashboard.md)
-
-**Vertrouwen en privacy**
-
-[Dreigingsmodel](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[alle pagina's](../README.md)
-
-## Waar deze plugin toegang toe heeft
-
-- **Je eigen server, en niets anders.** Elk verzoek gaat naar de **Server URL** die je invult; geen telemetrie, geen derde partij.
-- **Een account op die server**, aangemaakt met het setup-token; je Obsidian-account speelt geen rol.
-- **GitHub Releases, via Obsidian**, voor installatie en updates; Obsidian negeert de extra release-bestanden.
-- **De bestandslijst van je kluis**, om te bepalen wat er synchroniseert; verborgen mappen (`.obsidian`, `.git`) en mappen die een symbolische koppeling zijn, worden overgeslagen.
-- **Het klembord, alleen om naar te schrijven**, door **Copy code** en **Copy link** in **Pair a new device**; nooit gelezen.
-- **Je browser, als je om de installatiegids vraagt.** Daar opent de gids van het project; de plugin zelf verstuurt niets.
-
-Wat de server wel en niet kan zien: [`SECURITY.md`](../../SECURITY.md) en het [dreigingsmodel](../threat-model.md).
 
 ## Aan de slag met synchroniseren
 
@@ -78,12 +49,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Start de server:**
+**2.** Vervang de voorbeelden door de geverifieerde digest, hostnaam, het adres en twee limieten die samen op de schijf passen. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -102,6 +75,8 @@ het dashboard. Bewaar het net zo zorgvuldig als de herstelzin:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Als de container is gestopt (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -111,17 +86,39 @@ docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 Installeer de plugin en volg dan de [Snelstart](../quickstart.md): stel het
 eerste apparaat in en koppel daarna de andere.
 
+Verwijderingen worden ook gesynchroniseerd. Koppel het tweede apparaat binnen tien minuten en keur alleen goed als alle zes cijfers overeenkomen. Maak een testnotitie, bewerk die op het tweede apparaat en controleer de wijziging op het eerste.
+
 Staat er al HTTPS voor, van een proxy of tunnel die je vertrouwt? Draai dan
 de [kale server](../server.md#already-have-a-tls-terminator-docker).
 
+## Vind wat je zoekt
+
+Elke pagina staat ook op de
+[documentatiesite](https://snaraj.github.io/obsync/). De gelinkte pagina's
+zijn in het Engels.
+
+[Kies je opzet](../setup.md) · [Dagelijks gebruik](../daily-use.md) · [Conflicten](../conflicts.md) · [Herstel](../recovery.md)
+
+[De server draaien](../server.md) · [Kubernetes](../kubernetes.md) · [Het dashboard](../dashboard.md)
+
+[Dreigingsmodel](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[alle pagina's](../README.md)
+
+## Waar deze plugin toegang toe heeft
+
+- **Je eigen server, en niets anders.** Elk verzoek gaat naar de **Server URL** die je invult; geen telemetrie, geen derde partij.
+- **Een account op die server**, aangemaakt met het setup-token; je Obsidian-account speelt geen rol.
+- **GitHub Releases, via Obsidian**, voor installatie en updates; Obsidian negeert de extra release-bestanden.
+- **De bestandslijst van je kluis**, om te bepalen wat er synchroniseert; verborgen mappen (`.obsidian`, `.git`) en mappen die een symbolische koppeling zijn, worden overgeslagen.
+- **Het klembord, alleen om naar te schrijven**, door **Copy code** en **Copy link** in **Pair a new device**; nooit gelezen.
+- **Je browser, als je om de installatiegids vraagt.** Daar opent de gids van het project; de plugin zelf verstuurt niets.
+
+[Privacy](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Versies
 
-De LATEST-release is de nieuwste tag op de
-[Releases-pagina](https://github.com/snaraj/obsync/releases/latest). Die
-installeert Obsidian en daar werkt het naar bij. `main` is de EDGE: werk dat
-is samengevoegd maar nog niet uitgebracht, voor wie vanaf de broncode bouwt.
-Er is geen bètakanaal en geen pre-release-tag. De sectie ‘Unreleased’ in de
-changelog houdt bij wat er in de EDGE zit.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Vragen, fouten en beveiliging
 
