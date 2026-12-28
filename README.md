@@ -1,15 +1,25 @@
+<div align="center">
+
+<img src="brand/obsync-icon-128.png" width="84" alt="">
+
 # Self Hosted Private Sync
 
-Sync an [Obsidian](https://obsidian.md) vault through your own server.
+Sync an [Obsidian](https://obsidian.md) vault through your own server with end-to-end encryption.
+
+**[Server setup](docs/same-network.md)** · [First sync](#sync-your-first-note) · [Pair devices](docs/quickstart.md) · [Recovery](docs/recovery.md) · [Troubleshooting](docs/troubleshooting.md)
+
+<img src="docs/assets/settings-get-started.png" width="720" alt="Obsidian plugin settings with the setup guide and the Server URL field">
+
+</div>
+
 Your devices encrypt notes, attachments, filenames and folder names before
 upload. The server never receives the decryption key.
 
-[Set up a server](docs/same-network.md) · [Pair devices](docs/quickstart.md) ·
-[Troubleshoot](docs/troubleshooting.md) · [Recover access](docs/recovery.md)
-
 Read in your language: [English](README.md) • [العربية](docs/ar/README.md) • [Deutsch](docs/de/README.md) • [Español](docs/es/README.md) • [فارسی](docs/fa/README.md) • [Français](docs/fr/README.md) • [Bahasa Indonesia](docs/id/README.md) • [Italiano](docs/it/README.md) • [Nederlands](docs/nl/README.md) • [Polski](docs/pl/README.md) • [Português](docs/pt/README.md) • [Português (Brasil)](docs/pt-br/README.md) • [Русский](docs/ru/README.md) • [ไทย](docs/th/README.md) • [Türkçe](docs/tr/README.md) • [Українська](docs/uk/README.md) • [Tiếng Việt](docs/vi/README.md) • [日本語](docs/ja/README.md) • [한국어](docs/ko/README.md) • [中文简体](docs/zh-cn/README.md) • [中文繁體](docs/zh-tw/README.md)
 
-## Install
+<a id="install"></a>
+
+## Add the plugin to Obsidian
 
 **Back up your vault first.** Deletions sync too. Use only one sync service
 per vault, including cloud folders. For an existing vault,
@@ -30,13 +40,12 @@ plugins → Browse**. Find **Self Hosted Private Sync**, then **Install** and
    on the first device. Save the entire recovery backup off-device,
    including `obsync-recovery-v2` and all 24 words. Paste it into
    **Read back your saved backup** and confirm. The server can't replace it.
-3. Choose **Pair a new device**. Keep the code and link out of email and chat. Enter the code under **Pair this device**
+3. Choose **Pair a new device**. Keep the code and link out of email and chat.
+   Enter the code under **Pair this device**
    on the second device within ten minutes. Approve on the first only if
    you recognize the device and vault and all six digits match on both screens.
 4. Create a note in a selected folder. Edit it on the second device and
    check that the edit returns to the first.
-
-![The plugin's settings opening with Get started: the Setup guide row and its Open the guide button, above the Server URL field](docs/assets/settings-get-started.png)
 
 ## Help and privacy
 
