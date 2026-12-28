@@ -6,7 +6,7 @@
 
 Sync an [Obsidian](https://obsidian.md) vault through your own server with end-to-end encryption.
 
-**[Server setup](docs/same-network.md)** · [First sync](#sync-your-first-note) · [Pair devices](docs/quickstart.md) · [Recovery](docs/recovery.md) · [Troubleshooting](docs/troubleshooting.md)
+**[Server setup](docs/same-network.md)** · [First sync](#add-the-plugin-to-obsidian) · [Pair devices](docs/quickstart.md) · [Recovery](docs/recovery.md) · [Troubleshooting](docs/troubleshooting.md)
 
 <img src="docs/assets/settings-get-started.png" width="720" alt="Obsidian plugin settings with the setup guide and the Server URL field">
 
