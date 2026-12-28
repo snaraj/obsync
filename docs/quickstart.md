@@ -22,8 +22,8 @@ how a separate backup protects your local files.
 
 <!-- Capture rule (AGENTS.md, docs/captures/README.md): the five files below
      are committed PNGs from a validated device run, displayed in the declared
-     form that scripts/ci/test_capture_contract.py pins. A change to what the
-     plugin or the dashboard renders asks the owner for fresh captures. -->
+     form that scripts/ci/test_capture_contract.py pins. Refresh affected
+     captures during validation of visible plugin or dashboard changes. -->
 
 ## Get synced in five steps
 

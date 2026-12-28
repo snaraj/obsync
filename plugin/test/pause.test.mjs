@@ -362,3 +362,418 @@ test("Resume selects heads after the older blocked upload is acknowledged", asyn
   assert.equal(r.host.text(NOTE), "held editor text\n");
   assert.equal(r.state.fileByPath(NOTE).versionId, file.heads[0]);
 });
+
+for (const [kind, point] of [
+  ["same-content", "read"], ["same-content", "preparation"], ["same-content", "rename"],
+  ["text", "preparation"], ["text", "rename"], ["text", "staging"],
+]) {
+  test(`stopping a ${kind} merge at ${point} preserves the fork for retry`, async () => {
+    const r = await rig(), { host, context, server, transport } = r;
+    const { pendingPublication } = require("../build/sync/push.js");
+    const renamed = "Notes/moved.md", mine = "first local\nsecond\n";
+    host.seed(NOTE, "first\nsecond\n", ++host.clock);
+    const base = await pushFile(context, NOTE);
+    host.seed(NOTE, mine, ++host.clock);
+    const local = await pushFile(context, NOTE);
+    const peer = await server.publish({
+      fileId: base.fileId, path: point === "staging" ? NOTE : renamed, parents: [base.versionId],
+      bytes: new TextEncoder().encode(kind === "same-content" ? mine : "first\nsecond remote\n"),
+      mtime: ++host.clock, domainKey: r.keys.domainKey, manifestKey: r.keys.manifestKey,
+    });
+    const file = server.files.get(base.fileId), heads = [local.versionId, peer.version_id].sort();
+    assert.deepEqual([...file.heads].sort(), heads);
+    const stop = new AbortController();
+    context.signal = stop.signal;
+    let updates = 0;
+    if (point === "read") {
+      const read = host.read.bind(host), record = r.state.setFile.bind(r.state);
+      r.state.setFile = (...args) => { updates++; return record(...args); };
+      host.read = async path => { const bytes = await read(path); stop.abort(); return bytes; };
+    } else if (point === "preparation" && kind === "same-content") {
+      // Request the chunk again, then stop as the upload completes.
+      const put = transport.putChunk.bind(transport);
+      transport.missingChunks = async sids => sids;
+      transport.putChunk = async (...args) => { await put(...args); stop.abort(); };
+    } else if (point === "preparation") {
+      const log = host.log.bind(host);
+      host.log = line => { log(line); if (line.includes("decision=merge_inputs_read")) stop.abort(); };
+    } else if (point === "rename") {
+      const move = host.move.bind(host);
+      host.move = async (...args) => { const result = await move(...args); stop.abort(); return result; };
+    }
+    const writer = host.writer.bind(host);
+    let staged = 0, aborted = 0;
+    host.writer = async (...args) => {
+      const sink = await writer(...args);
+      staged++;
+      const write = sink.write.bind(sink), abort = sink.abort.bind(sink);
+      sink.write = async bytes => { await write(bytes); if (point === "staging") stop.abort(); };
+      sink.abort = async () => { aborted++; await abort(); };
+      return sink;
+    };
+    await assert.rejects(applyChange(context, peer), error => error instanceof ApiError && error.code === "cancelled");
+    assert.ok(stop.signal.aborted);
+    if (point === "read") assert.equal(updates, 0, "a stopped comparison changed the local head");
+    assert.deepEqual([staged, aborted], point === "staging" ? [1, 1] : [0, 0]);
+    const path = point === "rename" ? renamed : NOTE;
+    assert.equal(host.text(path), mine);
+    assert.equal((await r.reload()).pathByFileId(base.fileId), path);
+    assert.deepEqual([...file.heads].sort(), heads);
+    for (const turn of [NOTE, renamed, "/pause/" + base.fileId]) assert.equal(pendingPublication(context, turn), undefined);
+  });
+}
+
+for (const editor of [false, true]) for (const timing of [
+  "opening", editor ? "staged" : "queued", "committing", "awaiting its receipt",
+  ...(editor ? [] : ["queued at stop", "waiting to move", "moving", "moving on an older client"]),
+]) {
+  test(`a peer pause and a returning edit preserve their history while the merge is ${timing}${editor ? " with an active editor" : ""}`, async (t) => {
+    const r = await rig(), { host, server, transport } = r;
+    const { assembleBytes } = require("../build/sync/pull.js");
+    const { serialPublication, pendingPublication } = require("../build/sync/push.js");
+    const renamed = "Notes/renamed.md";
+    const moving = timing.startsWith("moving");
+    const stale = timing === "moving on an older client";
+    const path = moving ? renamed : NOTE;
+    const destination = timing === "waiting to move" ? renamed : path;
+    const publish = (text, parent, path = NOTE) => server.publish({
+      fileId: TARGET, path, bytes: new TextEncoder().encode(text), mtime: ++host.clock,
+      parents: parent ? [parent.version_id] : [], domainKey: r.keys.domainKey, manifestKey: r.keys.manifestKey,
+    });
+    async function start(state) {
+      const timers = new FakeTimers();
+      const engine = new SyncEngine({ ...r, state, timers, now: () => timers.now });
+      t.after(() => { engine.stop(); server.releaseFeed(); });
+      await engine.start();
+      return { engine, drain: () => timers.run(0, () => engine.pulls === 0 &&
+        (!engine.started || (state.data.lastSeq === server.seq && engine.uploads().length === 0))),
+        stop: async () => { engine.stop(); server.releaseFeed(); await engine.stopAndWait("restart"); } };
+    }
+    const committed = timing === "committing" || timing === "awaiting its receipt";
+    const base = await publish("held\n");
+    const left = await start(r.state);
+    await left.drain();
+    await left.stop();
+    const first = await publish("pre 1\n", base);
+    const second = await publish("pre 2\n", first);
+    const pause = await control(r);
+    const third = await publish("post 1\n", second);
+    const last = await publish("post 2\n", third, destination);
+    // The editor saved offline after a download was interrupted. Its next
+    // upload sees a fork at the same time that the feed delivers a pause.
+    const mine = "offline replacement\n";
+    const typed = "saved while the merge was staged\n";
+    host.seed(NOTE, mine, ++host.clock);
+    const state = await r.reload();
+    // Wait until the feed has reached the pause before acknowledging the
+    // offline save. Its fork is reconciled by the upload, never by this page.
+    const reading = Promise.withResolvers(), writing = Promise.withResolvers(), release = Promise.withResolvers();
+    t.after(() => { reading.resolve(); writing.resolve(); release.resolve(); });
+    const get = transport.getFile.bind(transport), post = transport.postVersion.bind(transport);
+    const writer = host.writer.bind(host), notify = host.notify.bind(host), log = host.log.bind(host);
+    const held = () => state.data.paused[TARGET] !== undefined;
+    let commits = 0, aborts = 0, late = 0, combined = 0, queued = false;
+    const move = host.move.bind(host), chunks = transport.getChunks.bind(transport);
+    let engine, stopping, moves = 0, staged = 0, readingMerge = false;
+    host.move = async (from, to) => {
+      if (from === NOTE && to === renamed) {
+        moves++;
+        writing.resolve();
+        await release.promise;
+        if (held()) late++;
+      }
+      return move(from, to);
+    };
+    if (timing === "waiting to move") transport.getChunks = async (...args) => {
+      // A page prefetch can run in parallel. Only block the merge's
+      // exact base and peer inputs once the upload has made the fork.
+      if (args[0].length === 2 && args[0].includes(base.sids[0]) && args[0].includes(last.sids[0])) {
+        readingMerge = true;
+        writing.resolve();
+        await release.promise;
+      }
+      return chunks(...args);
+    };
+    transport.getFile = async (id, ...args) => {
+      if (id === pause.file_id) { reading.resolve(); await writing.promise; }
+      return get(id, ...args);
+    };
+    transport.postVersion = async (...args) => {
+      if (args[0] === TARGET) await reading.promise;
+      if (args[0] === TARGET && commits && timing === "awaiting its receipt") {
+        writing.resolve();
+        await release.promise;
+      }
+      if (held()) late++;
+      return post(...args);
+    };
+    host.notify = notice => {
+      if (notice.kind === "combined") { combined++; if (held()) late++; }
+      if (held()) release.resolve();
+      notify(notice);
+    };
+    host.log = line => {
+      if (timing.startsWith("queued") && !queued && line.includes("decision=publishing reason=merge_receipt")) {
+        queued = true;
+        void serialPublication(engine.contextValue, NOTE, () => {
+          if (timing === "queued at stop") {
+            stopping = engine.stopAndWait("before merge commit");
+            release.resolve();
+          }
+          writing.resolve();
+          return release.promise;
+        });
+      }
+      if (line.includes("decision=waiting reason=merge_commit")) release.resolve();
+      log(line);
+    };
+    host.writer = async (path, ...args) => {
+      const sink = await writer(path, ...args);
+      if (path !== NOTE && path !== renamed) return sink;
+      staged++;
+      if (timing === "opening") { writing.resolve(); await release.promise; }
+      if (timing === "staged") {
+        const write = sink.write.bind(sink);
+        sink.write = async bytes => {
+          await write(bytes);
+          host.seed(NOTE, typed, ++host.clock);
+          writing.resolve();
+          await release.promise;
+        };
+      }
+      const commit = sink.commit.bind(sink), abort = sink.abort.bind(sink);
+      sink.commit = async (...params) => {
+        if (timing === "committing") { writing.resolve(); await release.promise; }
+        if (held()) late++;
+        commits++;
+        return commit(...params);
+      };
+      sink.abort = () => { aborts++; return abort(); };
+      return sink;
+    };
+    const { typing, editorReady } = host;
+    let ready = 0;
+    if (editor) {
+      host.typing = path => path === NOTE;
+      host.editorReady = async path => { if (path === NOTE) ready++; return true; };
+    }
+    const interrupted = await start(state);
+    engine = interrupted.engine;
+    await interrupted.drain();
+    if (timing === "queued at stop") {
+      assert.ok(stopping);
+      await stopping;
+      assert.equal(engine.started, false);
+    }
+    await interrupted.stop();
+    host.move = move;
+    transport.getChunks = chunks;
+    assert.equal(readingMerge, timing === "waiting to move");
+    assert.equal(moves, moving ? 1 : 0);
+    assert.equal(state.data.paused[TARGET]?.path, path);
+    assert.equal(state.pathByFileId(TARGET), path);
+    host.typing = typing;
+    host.editorReady = editorReady;
+    assert.equal(ready > 0, editor);
+    assert.equal(held(), true);
+    assert.equal(late, 0, "a paused note received a write, publication or combined-edit notice");
+    for (const key of [NOTE, renamed, "/pause/" + TARGET]) {
+      assert.equal(pendingPublication(engine.contextValue, key), undefined);
+    }
+    const file = server.files.get(TARGET);
+    const local = file.versions.find(v => v.device_id === state.data.deviceId && v.parents.length === 1);
+    const content = async v => new TextDecoder().decode(await assembleBytes(r.context,
+      await decryptRecordManifest(r.context, { ...v, file_id: TARGET, domain_id: file.domain_id })));
+    assert.equal(await content(local), mine);
+    assert.equal(await content(file.versions.find(v => v.version_id === last.version_id)), "post 2\n");
+    assert.deepEqual(local.parents, [base.version_id]);
+    const heads = [local.version_id, last.version_id].sort();
+    if (committed) {
+      assert.deepEqual([commits, aborts, combined], [1, editor ? 1 : 0, 1]);
+      assert.equal(file.heads.length, 1);
+      assert.deepEqual([...file.versions[0].parents].sort(), heads);
+      assert.equal(host.text(path), await content(file.versions[0]));
+    } else {
+      assert.equal(queued, timing.startsWith("queued"));
+      if (destination === NOTE) assert.equal(staged, 1);
+      assert.deepEqual([commits, aborts, combined], [0, staged, 0]);
+      assert.equal(host.text(path), timing === "staged" ? typed : mine);
+      assert.deepEqual([...file.heads].sort(), heads);
+    }
+    transport.getFile = get;
+    transport.postVersion = post;
+    host.writer = writer;
+    host.notify = notify;
+    host.log = log;
+    const heldText = host.text(path);
+    const reloaded = await r.reload();
+    assert.deepEqual(reloaded.data.paused[TARGET], { path, remote: true });
+    assert.equal(reloaded.pathByFileId(TARGET), path);
+    if (stale) reloaded.data.paused[TARGET].path = NOTE;
+    const resumed = await start(reloaded);
+    await resumed.drain();
+    assert.equal(host.text(path), heldText);
+    const unrelated = "unrelated draft\n";
+    if (stale) host.seed(NOTE, unrelated, ++host.clock);
+    await resumed.engine.resume(TARGET);
+    await resumed.drain();
+    await resumed.stop();
+    assert.equal(reloaded.data.paused[TARGET], undefined);
+    assert.equal(host.text(path), heldText);
+    assert.equal(file.heads.length, 1);
+    const tip = file.versions.find(v => v.version_id === file.heads[0]);
+    assert.equal(await content(tip), heldText);
+    if (!committed) {
+      if (stale) {
+        assert.equal(host.text(NOTE), unrelated);
+        assert.equal((await Promise.all(file.versions.map(content))).includes(unrelated), false);
+      }
+      const copies = [...host.files.keys()].filter(name => name !== path && !(stale && name === NOTE));
+      assert.equal(copies.length, 1);
+      if (moving) assert.ok(copies[0].startsWith("Notes/renamed ("));
+      assert.equal(host.text(copies[0]), "post 2\n");
+      assert.deepEqual([...tip.parents].sort(), heads);
+    }
+  });
+}
+
+for (const kind of ["identical", "binary"]) for (const event of [
+  "pause", "stop", ...(kind === "binary" ? ["stop on claim", "stop during release", "stop during copy", "stop after typing", "stop as the keeper"] : []),
+]) {
+  test(`a ${event} while preparing ${kind} content leaves both heads for Resume`, async () => {
+    for (let draw = 0; draw < 64; draw++) {
+      const r = await rig(), { context, host, server, transport } = r;
+      const publish = (text, parents) => server.publish({
+        fileId: TARGET, path: NOTE, bytes: new TextEncoder().encode(text), mtime: ++host.clock,
+        parents, domainKey: r.keys.domainKey, manifestKey: r.keys.manifestKey,
+      });
+      const base = await publish("base\n", []);
+      await applyChange(context, base);
+      const mine = kind === "binary" ? "mine " + draw + "\0\n" : "same\n";
+      const remote = await publish("between\n", [base.version_id]);
+      const other = await publish(kind === "binary" ? "theirs\0\n" : mine, [remote.version_id]);
+      host.seed(NOTE, mine, ++host.clock);
+      const local = await pushFile(context, NOTE);
+      // Both sides need a receipt for the copy. Only the losing side
+      // may replace the original with its peer's bytes afterwards.
+      const keeping = event === "stop as the keeper";
+      if (kind === "binary" && (local.versionId < other.version_id) !== keeping) continue;
+      const pause = await control(r);
+      const file = server.files.get(TARGET);
+      const heads = [...file.heads].sort(), journal = server.journal.length;
+      assert.deepEqual(heads, [local.versionId, other.version_id].sort());
+      const controller = new AbortController();
+      context.signal = controller.signal;
+      const { serialPublication, pendingPublication } = require("../build/sync/push.js");
+      const turn = "/pause/" + TARGET;
+      const block = async () => {
+        if (event === "stop") return controller.abort();
+        assert.equal(context.state.data.paused[TARGET], undefined);
+        await applyChange(context, pause);
+        assert.equal(context.state.data.paused[TARGET]?.remote, true);
+      };
+      const typing = event === "stop after typing";
+      const typed = "new content while copying\n";
+      const copying = event === "stop during copy" || typing || keeping;
+      let claims = 0, lookups = 0, occupied;
+      if (kind === "binary" && !copying && event !== "pause") {
+        const { state } = context;
+        const set = state.setFile.bind(state), save = state.save.bind(state), stat = host.stat.bind(host);
+        state.setFile = (path, record) => {
+          set(path, record);
+          if (path === NOTE && record.versionId === other.version_id) {
+            claims++;
+            // Stop before the queued copy can start looking for a free name.
+            if (event === "stop on claim") queueMicrotask(() => controller.abort());
+          }
+        };
+        host.stat = async path => {
+          if (path.startsWith("Notes/held (conflict from ")) {
+            lookups++;
+            if (event === "stop during release" && !occupied) {
+              occupied = path;
+              host.seed(path, "unrelated saved note", ++host.clock);
+            }
+          }
+          return stat(path);
+        };
+        state.save = async () => {
+          await save();
+          if (occupied && state.fileByPath(NOTE)?.versionId === local.versionId) controller.abort();
+        };
+      }
+      if (copying) {
+        const post = transport.postVersion.bind(transport);
+        transport.postVersion = async (...args) => {
+          const receipt = await post(...args);
+          if (args[0] !== TARGET) {
+            if (typing) host.seed(NOTE, typed, ++host.clock);
+            controller.abort();
+          }
+          return receipt;
+        };
+      } else if (kind === "binary" && (event === "stop" || event === "pause")) {
+        const writer = host.writer.bind(host);
+        host.writer = async (...args) => {
+          const sink = await writer(...args);
+          if (args[0] === NOTE) {
+            if (event === "pause") await block();
+            else {
+              // Stop while the yield is waiting for an earlier file turn.
+              const gate = Promise.withResolvers(), stat = host.stat.bind(host);
+              void serialPublication(context, turn, async () => { await gate.promise; await block(); });
+              host.stat = async path => {
+                if (path === NOTE) setImmediate(gate.resolve);
+                return stat(path);
+              };
+            }
+          }
+          return sink;
+        };
+      } else if (kind === "identical") {
+        const missing = transport.missingChunks.bind(transport);
+        transport.missingChunks = async sids => { await block(); return missing(sids); };
+      }
+      const change = { ...other, heads, conflicted: true };
+      if (event === "pause") {
+        await applyChange(context, change);
+        assert.equal(context.state.data.paused[TARGET]?.remote, true);
+      } else {
+        await assert.rejects(applyChange(context, change), error => error instanceof ApiError && error.code === "cancelled");
+        assert.equal(controller.signal.aborted, true);
+        assert.equal(context.state.data.paused[TARGET], undefined);
+      }
+      assert.equal(pendingPublication(context, turn), undefined);
+      assert.equal(host.text(NOTE), typing ? typed : mine);
+      if (kind === "binary" && event.startsWith("stop") && !copying) {
+        assert.equal(claims, event === "stop" ? 0 : 1);
+        assert.equal(lookups, event === "stop during release" ? 1 : 0);
+        if (event === "stop during release") assert.equal(host.text(occupied), "unrelated saved note");
+        assert.equal((await r.reload()).fileByPath(NOTE).versionId, local.versionId);
+      }
+      assert.equal(host.files.size, copying || occupied ? 2 : 1);
+      assert.deepEqual([...file.heads].sort(), heads);
+      assert.equal(server.journal.length, journal + Number(copying));
+      if (copying) {
+        const state = await r.reload();
+        assert.equal(state.fileByPath(NOTE).versionId, local.versionId);
+        const restarted = { ...context, state, signal: undefined };
+        const copy = [...host.files.keys()].find(name => name !== NOTE);
+        assert.equal(host.text(copy), keeping ? "theirs\0\n" : mine);
+        if (typing) {
+          const saved = await pushFile(restarted, NOTE);
+          assert.equal(saved.status, "pushed");
+          assert.deepEqual(file.versions.find(v => v.version_id === saved.versionId).parents, [local.versionId]);
+          return;
+        }
+        await applyChange(restarted, change);
+        assert.equal(host.files.size, 2);
+        assert.equal(host.text(NOTE), keeping ? mine : "theirs\0\n");
+        assert.equal(file.heads.length, 1);
+        assert.deepEqual([...file.versions[0].parents].sort(), heads);
+      }
+      return;
+    }
+    assert.fail("could not draw the requested binary head");
+  });
+}

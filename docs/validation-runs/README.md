@@ -19,12 +19,12 @@ system; it is not a device run, and only a record below is
 
 | Client | Recorded on a device | Proven in CI |
 | --- | --- | --- |
-| macOS | The runs below that name it; most recently [2026-10-08](2026-10-08-character-merge-117.md), two instances typing at one place on the 1.1.7 candidate | `desktop-native.yml`, `obsidian-macos`: the official Obsidian app, two instances, through setup, pairing, notes both ways, a rename and folders, against the server behind Caddy; `plugin-tests` on macOS |
+| macOS | The runs below that name it; most recently [2026-12-28](2026-12-28.md), two Obsidian profiles on one Mac, including restart and folder history on the 1.1.13 candidate | `desktop-native.yml`, `obsidian-macos`: the official Obsidian app, two instances, through setup, pairing, notes both ways, a rename and folders, against the server behind Caddy; `plugin-tests` on macOS |
 | iPhone | The runs below that name it; most recently [2026-11-02](2026-11-02-phone-1.1.12.md), the published 1.1.11 and 1.1.12: a phone the encryption upgrade removed pairs again on 1.1.12 and reaches the desktop's files | Nothing: no CI job runs a phone |
 | iPad | Not yet recorded | Nothing |
 | Windows | [2026-09-27](2026-09-27-windows-11-vm.md): Windows 11 on ARM64 in a virtual machine, the 1.1.4 build; most recently [2026-09-30](2026-09-30-train-1.1.5.md), a 1.1.5 train build | `desktop-native.yml`, `obsidian-windows`: the same journeys, plus a case-only rename, the trash and a file another program holds open on NTFS; `plugin-tests` on Windows |
 | Linux | Not yet recorded | `desktop-native.yml`, `obsidian-linux`: the protected-keyring journey uses the official AppImage and trust scoped to each instance's NSS store; a third instance without CA trust refuses. Without a protected keyring, the separate leg requires visible refusal before credential writes or enrollment |
-| Android | [2026-09-27](2026-09-27-android-emulator.md): an Android 15 emulator, not a physical phone, the 1.1.4 build; most recently [2026-10-08](2026-10-08-character-merge-117.md), the same emulator typing at one place with a desktop on the 1.1.7 candidate | Nothing: no CI job runs a phone |
+| Android | [2026-09-27](2026-09-27-android-emulator.md): an Android 15 emulator, not a physical phone, the 1.1.4 build; most recently [2026-12-28](2026-12-28.md), an Android 15 emulator paired with a desktop for the core two-way sync check on the 1.1.13 candidate | Nothing: no CI job runs a phone |
 
 The required gate calls `desktop-native.yml` and `desktop-plugin.yml` on
 every PR and main push. A failed, cancelled or skipped desktop check
@@ -36,6 +36,10 @@ by manual dispatch through `desktop-matrix.yml`.
 Newest first. Each record identifies its build and separates what was
 observed from what was still outstanding.
 
+- [2026-12-28 candidate 1.1.13](2026-12-28.md). Two macOS profiles
+  checked pairing during first sync, folder spelling after a restart and
+  moving a note across a folder selection. A separate Android emulator
+  paired with the desktop and synced notes in both directions.
 - [2026-11-02 phone, 1.1.11 and 1.1.12](2026-11-02-phone-1.1.12.md):
   An iPhone removed by the encryption upgrade prompted an upload of 149
   existing notes on 1.1.11. Pairing was cancelled (#376). On 1.1.12 the
@@ -373,8 +377,9 @@ observed from what was still outstanding.
 app versions, the server commit, and timings. In practice that is this header
 plus one row per scenario:
 
-- **Date and operator role.** The ISO date, and the role that ran it
-  (`user`), never a person's name.
+- **Date and execution method.** Record the ISO date, runner role and how
+  it drove the app. For iPhone runs, record direct USB control separately
+  from the sync route. Omit names and identifiers.
 - **Route.** Kubernetes or Compose, per `docs/validation.md` "Routes", and the
   CLASS of TLS terminator in front of the server. The deployment's own tuple
   (proxy, route, certificate) stays with the person who runs it, not here.

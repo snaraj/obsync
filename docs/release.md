@@ -164,6 +164,21 @@ Native installation, for the person at the device, is
 submission are below. Publication alone does not prove directory acceptance,
 installation, or device synchronization.
 
+## When the listed version has not changed
+
+Compare the version in `manifest.json` on `main` with the newest published
+release. If they match, check the weekly release audit for open candidates
+and the latest release workflow summary for a skipped publication. A draft
+or a change limited to tests, documentation or CI can leave the public
+version unchanged. Rebuild a stale release branch on current `main`, carry
+the complete change and repeat the checks and independent review.
+
+If `main` is ahead, check the main gate and publisher for that exact commit.
+The audit checks for missing releases separately. Once published, verify the
+three plugin files against the release evidence and compare the version on
+the [community listing](https://community.obsidian.md/plugins/obsync-private-sync)
+with the release tag. Record a delayed directory refresh separately.
+
 ## The community directory listing
 
 The native installer relies on Obsidian's directory and GitHub release
@@ -229,7 +244,13 @@ plugin's floor has moved three times (1.7.0 at 0.1.11, 1.7.2 at 0.1.13,
 1.13.0 is offered nothing at all rather than 1.0.1. It is held as a release follower rather than a lock;
 "Lockstep locks" above states the rule and the gate that enforces it.
 
-After the merge, once the release is verified, sign in to
+For an existing listing, the directory checks GitHub for new releases.
+If the published version is missing, open the maintainer entry and select
+**Check for new releases** from its menu. Confirm the public version after
+the check and address any review feedback. See
+[Manage your plugin or theme](https://docs.obsidian.md/community-directory/manage-entry).
+
+For the first submission only, sign in to
 `community.obsidian.md` with the maintainer's Obsidian account, connect the
 GitHub account, and submit `https://github.com/snaraj/obsync` under Plugins →
 New plugin. Review the developer terms and continuing-support commitment as
@@ -237,7 +258,7 @@ the maintainer. Resolve the directory's review feedback and publish the
 listing before claiming that the app is installable from Browse.
 
 The directory reads the default branch and requires a published release.
-Neither a Draft PR nor a local bundle satisfies that prerequisite. Owner
+Neither a Draft PR nor a local bundle satisfies that prerequisite. The
 merge, directory acceptance and real-device acceptance are distinct results.
 This procedure does not waive the repository's runtime live-validation gate.
 

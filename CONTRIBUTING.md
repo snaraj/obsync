@@ -27,8 +27,9 @@ this page adds nothing to it and only says where to start.
   [`docs/ci-map.md`](docs/ci-map.md) says which job proves what.
 - Mutate every guard you add before you hand the change over: invert or delete
   it, prove the suite goes red, restore it, and say so in the body.
-- Every pull request opens as a draft, carries its `+/−` accounting, and is
-  merged by the repository owner alone.
+- Open every pull request as a draft with its `+/−` accounting. The
+  coordinator merges after independent approval of the exact commit and
+  green required checks on a current base.
 
 ## Reporting a vulnerability
 
