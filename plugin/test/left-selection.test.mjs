@@ -134,6 +134,134 @@ for (const how of ["in Obsidian", "in a file manager", "while Obsidian was close
   });
 }
 
+// Hold the move until the server has answered, then let its receipt beat
+// that answer back to the engine. The next read can confirm the move.
+for (const timing of [
+  "echo", "truncated", "beside a poll", "rollback", "stop at stat", "stop at read",
+  "missing", "path", "size", "mtime", "record",
+]) {
+  test(`a move acknowledged while widening is checked against the next page (${timing}) (#422)`, async (t) => {
+    const r = await rig(t), { a, b, server, timers, id } = r;
+    const path = "Out/n.md";
+    a.host.rename("Sel/n.md", path);
+    await quiet(r);
+    await b.engine.stopAndWait();
+    const prior = a.state.data.departed[id].versionId, cursor = server.seq;
+    const pageRead = Promise.withResolvers(), recorded = Promise.withResolvers(), poll = Promise.withResolvers();
+    const changes = a.transport.changes.bind(a.transport), post = a.transport.postVersion.bind(a.transport);
+    const set = a.state.setFile.bind(a.state), get = a.transport.getFile.bind(a.transport), stat = a.host.stat.bind(a.host);
+    const beside = timing === "beside a poll", truncated = timing === "truncated" || beside;
+    const events = [];
+    let partial, ready = false, checked = false, answered = false, excess = false;
+    const ask = () => a.engine.readFeed().then(() => { answered = true; });
+    a.transport.postVersion = async (file, ...args) => {
+      if (file === id) await pageRead.promise;
+      return post(file, ...args);
+    };
+    a.state.setFile = (name, record) => {
+      set(name, record);
+      if (record.fileId === id && record.versionId !== prior) recorded.resolve();
+    };
+    a.host.stat = async name => {
+      const value = await stat(name);
+      if (name === path && !checked && ready && a.engine.holder?.label === "bring_back") {
+        checked = true;
+        if (timing === "stop at stat") {
+          a.engine.stop();
+          return null;
+        }
+        if (timing === "truncated") void ask();
+        if (timing === "record") set(name, { ...a.state.fileByPath(name) });
+        if (timing === "path") return { ...value, path: "elsewhere.md" };
+        if (timing === "size" || timing === "mtime") return { ...value, [timing]: value[timing] + 1 };
+      }
+      return value;
+    };
+    if (beside) {
+      // Ask for a read while the poll after a short first page is parked.
+      a.transport.pollsInFlight = () => 1;
+      const log = a.host.log.bind(a.host);
+      a.host.log = line => {
+        if (line.startsWith("feed decision=read_beside")) {
+          events.push("caught up beside poll");
+          poll.resolve({ seq: partial, head_seq: server.seq, changes: [] });
+        }
+        log(line);
+      };
+    }
+    a.transport.changes = async (since, wait, limit, patience) => {
+      if (beside && since === 0) {
+        const page = await changes(0, 0, 1, patience);
+        partial = page.seq;
+        return page;
+      }
+      if (beside && since === partial && wait > 0) {
+        setImmediate(ask);
+        return poll.promise;
+      }
+      if (ready && a.state.data.replaying !== null) {
+        await Promise.resolve();
+        events.push([wait, a.engine.current().kind, a.engine.caughtUp, answered]);
+        // Do not leave a faulty implementation polling or reading forever.
+        excess = wait !== 0 || events.length > (truncated ? 2 : 1);
+        if (excess || timing === "stop at read") {
+          a.engine.stop();
+          return { seq: since, head_seq: server.seq, changes: [] };
+        }
+      }
+      const page = await changes(since, wait, limit, patience);
+      if (!ready && since === (beside ? partial : 0)) {
+        assert.equal(page.seq, cursor);
+        if (truncated) server.otherGenerationEntries(1001);
+        pageRead.resolve();
+        await recorded.promise;
+        ready = true;
+        if (timing === "rollback") server.restoreTo(cursor);
+        if (timing === "missing") a.host.files.delete(path);
+      }
+      return page;
+    };
+    a.transport.getFile = (file, ...args) => {
+      if (file === id) events.push("lookup");
+      return get(file, ...args);
+    };
+    await save(r, undefined);
+    // Clearing the replay marker precedes its save. Wait through the
+    // entire page, including the release that follows that save.
+    const done = () => a.state.data.replaying === null && a.state.data.lastSeq === server.seq &&
+      (beside ? events.includes("caught up beside poll") : a.engine.poll !== null);
+    await timers.run(STEP_MS, () => excess || !a.engine.running || done());
+    assert.ok(!excess);
+    const read = [0, "syncing", false, false];
+    if (timing.startsWith("stop")) {
+      await a.engine.stopAndWait();
+      assert.deepEqual(events, timing === "stop at read" ? [read] : []);
+      const saved = await a.reload();
+      assert.equal(saved.data.replaying?.notes[id], prior);
+      assert.equal(saved.data.lastSeq, cursor);
+      a.transport.changes = changes;
+      await reopen(r);
+      await timers.run(STEP_MS, done);
+    } else if (truncated) {
+      assert.deepEqual(events, beside ? [read, read, "caught up beside poll"] : [read, read]);
+      assert.ok(answered);
+    } else if (timing === "echo") assert.deepEqual(events, [read]);
+    else if (timing === "rollback") {
+      assert.deepEqual(events[0], read);
+      assert.ok(events.includes("lookup") && events.slice(1).every(event => event === "lookup"));
+    } else assert.deepEqual(events, ["lookup"]);
+    assert.ok(checked && a.engine.caughtUp);
+    assert.equal(a.host.logs.filter(line => line.includes("decision=downloaded_again")).length, Number(events.includes("lookup")));
+    if (timing === "missing") return;
+    assert.equal(a.host.text(path), NOTE);
+    const file = server.files.get(id);
+    assert.equal(a.state.fileByPath(path)?.fileId, id);
+    assert.deepEqual(file.heads, [a.state.fileByPath(path).versionId]);
+    assert.equal(file.heads[0] === prior, timing === "rollback");
+    assert.deepEqual(notes(a), [path]);
+  });
+}
+
 /*
  * WHAT ANOTHER DEVICE DID MEANWHILE. The note is not applied here while it is
  * out of the selection (#91), so it meets this device's move only when the

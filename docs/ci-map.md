@@ -29,7 +29,7 @@ emptying the configuration cannot also drop the context that names the socket.
 | `security` | `actionlint` | The workflows parse and their shell bodies pass shellcheck. |
 | `security` | `trivy fs --scanners vuln --severity HIGH,CRITICAL` | No high or critical vulnerability in the source tree. Requirement 5 keeps this near-empty by construction; the same policy string is recorded in the release evidence manifest. |
 | `security` | `gitleaks git` (full history) and `gitleaks dir` (working tree) | No secret in any blob, in history or in the tree. `.gitleaks.toml` uses the default rule set whole and carries exactly one path allowlist, for `plugin/test/fixtures/crypto.json` -- sentinel-derived cross-implementation vectors whose root input is the byte sequence 00..1f and which are regenerable in one command. It is one FILE wide, not one directory or one rule, and a probe confirms the same payload in a neighbouring fixtures file is still found. |
-| `application` | `rustup toolchain install` then exact version assertions | The runner runs the toolchain `rust-toolchain.toml` names (1.98.0 with rustfmt, clippy, llvm-tools) and Node 26.13.0 / npm 11.20.0 — not whatever the runner image shipped. |
+| `application` | `rustup toolchain install` then exact version assertions | The runner runs the toolchain `rust-toolchain.toml` names (1.98.0 with rustfmt, clippy, llvm-tools) and Node 26.15.1 / npm 11.21.3 — not whatever the runner image shipped. |
 | `application` | `cargo fmt --all --check` | Formatting is decided, not argued. |
 | `application` | `cargo clippy --workspace --all-targets -- -D warnings` | No lint survives, in tests as well as in the library. |
 | `application` | `cargo test --workspace` | The Rust battery, including the doctrine pins. |
@@ -210,6 +210,12 @@ signing and before the chart classifier, so the classifier's re-package and the
 publish step's package read the identical tree.
 
 ## `release-audit.yml` — weekly, read-only
+
+Lists open pull requests labelled `release` that target `main`. The summary
+shows their commits and warns about drafts, holds and branches behind the
+checked-out revision. This check only reads GitHub metadata. It never runs
+code from the candidates. A warning calls for review and cannot publish a
+release.
 
 Re-binds the newest immutable Release: the manifest bytes, the notes, the
 Release record, the successful run, the annotated tag, both registry aliases

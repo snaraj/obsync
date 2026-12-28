@@ -48,10 +48,10 @@ profiles are also outside this observe-only slice. The six wholly deferred live
 gates are V11–V15 and V18; V06 retains its existing-server bootstrap/interruption
 portion. Their security requirements remain binding when those features ship.
 
-Scope is frozen: newly discovered work needs owner agreement on a named
-release before assignment; it is not silently placed in the deferred train. A regression introduced by the current milestone or
-a review finding on a PR's own change stays with that PR; it cannot be deferred
-to clear its gate.
+Use the [release plan](../release-trains.md) for new work. Keep fixes
+for regressions and build failures with the release under test. Resolve
+review findings on the PR that introduced them. Adding new CLI or MCP
+capabilities still requires a release decision.
 
 Later work: hosted/remote HTTP MCP, arbitrary note reading or editing, recipient
 sharing, vault-key rotation, multi-account hosting, replica servers, paid storage,

@@ -77,8 +77,20 @@ class RustToolchainPins(unittest.TestCase):
         self.assertIn("Dockerfile", {name for name, _ in named})
         self.assertIn("pr-gate.yml", {name for name, _ in named})
         self.assertEqual({version for _, version in named}, {channel}, named)
-        self.assertIn('rustup toolchain install;', read(ROOT / "Dockerfile"))
+        self.assertRegex(executable(read(ROOT / "Dockerfile")),
+                         r"(?m)^ +rustup toolchain install --no-self-update;")
         self.assertIn(f"Rust {channel}", flat(ROOT / "AGENTS.md"))
+
+    def test_only_the_cross_build_depends_on_target_architecture(self):
+        # A RUN after ARG inherits the value even without an explicit reference.
+        dockerfile = executable(read(ROOT / "Dockerfile"))
+        server = dockerfile.split(" AS server\n", 1)[1].split("\nFROM ", 1)[0]
+        shared, declaration, cross = server.partition("\nARG TARGETARCH\n")
+        self.assertTrue(declaration)
+        self.assertNotIn("TARGETARCH", shared)
+        self.assertIn("cargo test --workspace", shared)
+        self.assertIn('case "${TARGETARCH}" in', cross)
+        self.assertIn('cargo build --release --locked --target "${target}"', cross)
 
     def test_one_digest_pinned_rust_image_builds_the_server(self):
         dockerfile = executable(read(ROOT / "Dockerfile"))

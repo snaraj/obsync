@@ -16,15 +16,15 @@
 # is the immutable build input and the tag states the Node version a reader
 # should expect from those bytes.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM docker.io/library/node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS plugin
+FROM --platform=$BUILDPLATFORM docker.io/library/node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS plugin
 WORKDIR /src/plugin
 COPY plugin/package.json plugin/package-lock.json ./
 # The tag and digest select Node; these checks also prove the npm bundled by
 # that image is the separately reviewed package-manager pin. `--ignore-scripts`
 # is not optional: it is the difference between installing a compiler and
 # executing arbitrary install hooks (requirement 5).
-RUN test "$(node --version)" = "v26.13.0" && \
-    test "$(npm --version)" = "11.20.0" && \
+RUN test "$(node --version)" = "v26.15.1" && \
+    test "$(npm --version)" = "11.21.3" && \
     npm ci --ignore-scripts --no-audit --no-fund
 COPY plugin/ ./
 COPY manifest.json /src/manifest.json
@@ -56,22 +56,19 @@ COPY --from=plugin /src/plugin/dist/styles.css /styles.css
 # ---------------------------------------------------------------------------
 # server -- test once natively, then cross-compile one fully static binary.
 #
-# The digest was resolved with:
-#   docker buildx imagetools inspect docker.io/library/rust:1.99.0-slim-trixie
-# The index digest was independently rechecked on 2026-10-13.
+# Check the builder index with:
+#   docker buildx imagetools inspect docker.io/library/rust:1.100.1-slim-trixie
 # The compiler below remains selected by rust-toolchain.toml.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS server
-ARG TARGETARCH
+FROM --platform=$BUILDPLATFORM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS server
 ENV CARGO_TERM_COLOR=never
 WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY crates/ ./crates/
-# rust-toolchain.toml is the single pin (1.98.0 with rustfmt, clippy,
-# llvm-tools); `rustup toolchain install` with no argument installs exactly
-# what it names, so the image's own default toolchain never decides the build.
+# Install the compiler and components from rust-toolchain.toml. Keep the
+# image's rustup version to avoid a second, unpinned update during the build.
 RUN set -eux; \
-    rustup toolchain install; \
+    rustup toolchain install --no-self-update; \
     test "$(rustc --version | awk '{print $2}')" = "1.98.0"; \
     rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 # The lint and the workspace test suite run ONCE, on the build platform,
@@ -93,6 +90,9 @@ RUN set -eux; \
       fi; \
     done; \
     test "$count" -eq 3
+# TARGETARCH enters the cache key at its first use, including an implicit
+# use by RUN. Keep installation, lint and tests shared across both targets.
+ARG TARGETARCH
 # One fully static binary per target architecture. musl plus
 # `+crt-static` and self-contained linking means the result has no dynamic
 # loader and no libc to find at runtime, which is what lets the final image be

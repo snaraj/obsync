@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      pull-requests: read
       packages: read
       attestations: read
     steps:
@@ -35,6 +36,10 @@ jobs:
           fetch-depth: 0
       - name: Install checksum-verified tools
         run: ./scripts/ci/install-tools.sh
+      - name: Report open release candidates against checked-out main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 -B scripts/ci/release_queue.py
       - name: Require every version main advanced to to have been delivered
         # The orchestrator dispatches the publisher once per merge and keeps
         # nothing, so a lost dispatch leaves a version on main with no tag.

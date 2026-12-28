@@ -7,9 +7,9 @@ README conventions"). `README.md` is a short front door with one of them; the
 step-by-step pages' own captures live in `docs/assets/`, masked by the rules
 below. The five
 validated-run captures are committed PNG files in this folder, displayed by
-`docs/quickstart.md`, never generated at build time; a pull request that
-changes what the plugin or the dashboard renders asks the owner for fresh ones
-and says so in its body.
+`docs/quickstart.md`, never generated at build time. When the plugin or
+dashboard changes visibly, refresh the affected captures during validation
+and identify them in the pull request body.
 
 ## The five
 

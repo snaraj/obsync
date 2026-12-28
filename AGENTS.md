@@ -9,7 +9,7 @@ This file is the contributor contract. `CLAUDE.md` imports it.
 2. Fetch `origin` and use `origin/main` as the base. Check the active GitHub
    account and the signing identity under “Commit identity mechanics”.
 3. Check the pins in `rust-toolchain.toml` (Rust 1.98.0 with `rustfmt`,
-   `clippy` and `llvm-tools`) and `plugin/package.json` (Node 26.13.0, npm 11.20.0,
+   `clippy` and `llvm-tools`) and `plugin/package.json` (Node 26.15.1, npm 11.21.3,
    one exact TypeScript compiler pin).
 4. Check open issues and PRs for overlapping changes and dependencies.
    Independent drafts can proceed in parallel. Follow “Working a change
@@ -384,25 +384,21 @@ Then the coordinator merges.
 - **Drafts.** Open every agent PR as a draft. Never approve your own work.
   Requirement 2 governs merges and protected history.
 
-- **Milestones and assignee.** Every PR and issue has the owner as assignee.
-  Work with an agreed release carries that numbered milestone; proposed work
-  awaiting a release decision follows the explicit exception below.
-- **Numbered release trains and owner-agreed scope.** Release milestones are
-  named `vX.Y.Z`; their descriptions explain the theme. A descriptive umbrella
-  never substitutes for an actual target release. Before assigning or moving
-  issues, agree the exact issue-to-release list with the owner and record the
-  decision in the release plan. Newly discovered work is proposed for a named
-  future release; it does not silently expand the active train or silently move
-  out of it. Proposed, unapproved work stays explicitly unassigned until that
-  decision. Split an issue that spans releases into independently verifiable
-  issues; keep an umbrella's own acceptance and closing release explicit.
-  Each artifact PR names its approved release and issues, and its milestone,
-  version locks and changelog agree. Since every artifact merge publishes,
-  work promised for one release must be composed and validated before that
-  release's merge; an agent must not turn an agreed train into surprise partial
-  releases. Scope changes, deferrals and renumbering require owner agreement.
-  A milestone closes only after its scoped issues have acceptance evidence and
-  the release's immutable artifacts and required live delivery are verified.
+- **Release scope.** Assign issues and PRs to the owner. Use a numbered
+  milestone (`vX.Y.Z`) and keep [the release plan](docs/release-trains.md)
+  current. When testing an approved release exposes a regression or a build
+  failure, track the fix in that release and add its acceptance checks.
+  No separate scope approval is needed for these repairs. Existing approval
+  requirements for billing, authentication, migrations and data deletion
+  still apply.
+- Ask the owner before adding unrelated features, moving work between
+  releases, deferring commitments or renumbering releases. Leave proposals
+  without a milestone until agreed. Split work spanning releases into
+  independently verifiable issues and record when the parent can close.
+- Every artifact merge publishes. Compose and validate the complete release
+  before merging. The PR, issues, milestone, version locks and changelog
+  must agree. Close the milestone only after acceptance, immutable artifact
+  verification and required live delivery.
 - **Linear history.** Squash or rebase merges only; branches auto-delete on
   merge; history is append-only.
 - **Commits.** Detailed bodies to the review evidence standard: problem,
@@ -458,8 +454,9 @@ Then the coordinator merges.
    one phone, with their outcomes recorded in `docs/validation-runs/`. From
    v1.1.12 the phone may be an Android emulator running the official Obsidian
    app (owner ruling, 2026-11-02); its rows then name that class, never
-   "phone". Nothing else completes it, and the reviewer may demand that record
-   for a verdict.
+   "phone". For physical iPhone evidence, follow the direct connection
+   requirements in `docs/validation.md`. Nothing else completes it, and
+   the reviewer may require the run record for a verdict.
 8. **Prove server release controls** for an automatic-release change per
    `docs/release.md`.
 9. **Owner comments** are answered with reproduction, not assertion.
@@ -512,8 +509,8 @@ signature and nothing after it.
   short front door and links to it -- and the image files are committed under
   `docs/assets/` as PNG, never generated at build time.
   `docs/captures/README.md` is the convention: what each capture must show,
-  the numbering, and the redaction rules. A PR that changes what either
-  surface renders asks the owner for a fresh capture and says so in its body.
+  the numbering, and the redaction rules. When a PR changes the visible UI,
+  refresh affected captures during validation and list them in the PR body.
 - Numbers in docs are reproducible: every figure names the command that
   produced it.
 
