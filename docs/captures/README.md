@@ -11,6 +11,23 @@ validated-run captures are committed PNG files in this folder, displayed by
 dashboard changes visibly, refresh the affected captures during validation
 and identify them in the pull request body.
 
+## Find every page that uses a capture
+
+From the root, list current image locations and captions, then find every
+use of a file before replacing it.
+
+```sh
+git grep -nE '!\[|<img |<source ' -- README.md 'docs/*.md'
+git grep -nF '04-pair-a-new-device.png' -- README.md 'docs/*.md'
+```
+
+For each change to a screen or workflow, check the affected steps in every
+language. Compare the controls, captions, order and outcome with the current
+build. Request fresh evidence for changed screens. Update images and
+instructions together. Keep the validation record intact. Note the
+revision, pages and filenames checked in the PR. Run the capture contract
+and strict site build.
+
 ## The five
 
 `docs/quickstart.md` references exactly these names, in this order, one
