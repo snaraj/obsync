@@ -16,46 +16,19 @@ khoản ở nơi nào khác.
 
 ## Cài đặt plugin
 
+> - Trước tiên, hãy sao lưu kho ghi chú. Lưu bản sao khôi phục đầy đủ ở nơi khác ngoài thiết bị này, bao gồm dấu định dạng `obsync-recovery-v2` và cả 24 từ.
+> - Đừng bao giờ chạy nó bên cạnh một giải pháp đồng bộ khác (Obsidian Sync, một thư mục đám mây, một plugin khác) trên cùng một khối lưu trữ.
+
+Theo mặc định, toàn bộ kho được đồng bộ. Chọn thư mục trước khi thiết lập. Với kho hiện có, hãy xem các cách khôi phục. Dán lại bản sao lưu đã lưu để xác nhận. Đừng gửi mã hay liên kết qua email hoặc tin nhắn. Kiểm tra thiết bị và kho. [Bắt đầu nhanh](../quickstart.md#existing-vaults-and-key-changes)
+
 Cài plugin từ **Cài đặt → Phần mở rộng của bên thứ ba → Duyệt**. Tìm
 **Self Hosted Private Sync** (id plugin `obsync-private-sync`). Plugin cần
 Obsidian 1.13.0 trở lên. Phần cài đặt của plugin mở ra với hướng dẫn thiết
 lập, chỉ cách một lần nhấn.
 
-> - Nó đồng bộ tới một máy chủ do **bạn** vận hành: không có dịch vụ lưu trữ sẵn, không có tài khoản ở nơi nào khác.
-> - Trước tiên, hãy sao lưu kho ghi chú. Lưu bản sao khôi phục đầy đủ ở nơi khác ngoài thiết bị này, bao gồm dấu định dạng `obsync-recovery-v2` và cả 24 từ.
-> - Đừng bao giờ chạy nó bên cạnh một giải pháp đồng bộ khác (Obsidian Sync, một thư mục đám mây, một plugin khác) trên cùng một khối lưu trữ.
 > - Phần mềm còn non trẻ: hãy đọc mục [`CHANGELOG.md`](../../CHANGELOG.md) dành cho phiên bản của bạn, cập nhật mọi thiết bị, và biết rõ mỗi [đợt kiểm chứng](../validation-runs/) đã bao phủ những gì.
 
 ![Phần cài đặt của plugin mở ra với Get started: dòng Setup guide và nút Open the guide của nó, phía trên ô Server URL](../assets/settings-get-started.png)
-
-## Tìm thứ bạn cần
-
-Mọi trang cũng có trên [trang tài liệu](https://snaraj.github.io/obsync/) (bằng tiếng Anh).
-
-**Dùng obsync**
-
-[Chọn cách thiết lập](../setup.md) · [Sử dụng hằng ngày](../daily-use.md) · [Xung đột](../conflicts.md) · [Khôi phục](../recovery.md)
-
-**Chạy máy chủ**
-
-[Chạy máy chủ](../server.md) · [Kubernetes](../kubernetes.md) · [Bảng điều khiển](../dashboard.md)
-
-**Tin cậy và quyền riêng tư**
-
-[Mô hình mối đe dọa](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[tất cả các trang](../README.md)
-
-## Plugin này truy cập những gì
-
-- **Máy chủ của bạn, không gì khác.** Mọi yêu cầu đều đi tới **Server URL** mà bạn nhập; không đo đạc từ xa, không bên thứ ba.
-- **Một tài khoản trên máy chủ đó**, được tạo từ token thiết lập; tài khoản Obsidian của bạn không đóng vai trò gì.
-- **GitHub Releases, thông qua Obsidian**, để cài và cập nhật; Obsidian bỏ qua các tệp phát hành phụ thêm.
-- **Danh sách tệp trong khối lưu trữ của bạn**, để quyết định đồng bộ những gì; thư mục ẩn (`.obsidian`, `.git`) và thư mục là liên kết tượng trưng được bỏ qua.
-- **Clipboard, chỉ được ghi vào** bởi **Copy code** và **Copy link** trong **Pair a new device**, không bao giờ bị đọc.
-- **Trình duyệt của bạn, khi bạn mở hướng dẫn thiết lập.** Hướng dẫn của dự án mở ra ở đó; bản thân plugin không gửi gì cả.
-
-Máy chủ có thể thấy gì và không thể thấy gì: [`SECURITY.md`](../../SECURITY.md) và [mô hình mối đe dọa](../threat-model.md).
 
 ## Bắt đầu đồng bộ
 
@@ -74,12 +47,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Khởi động máy chủ:**
+**2.** Thay các giá trị mẫu bằng mã băm đã xác minh, tên máy chủ, địa chỉ và hai mức giới hạn có tổng không vượt quá dung lượng đĩa còn trống. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -98,6 +73,8 @@ nhập khôi phục của bảng điều khiển. Hãy giữ nó cẩn thận nh
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Khi vùng chứa đã dừng (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -107,17 +84,37 @@ docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 Cài plugin, rồi làm theo [Bắt đầu nhanh](../quickstart.md): thiết lập thiết bị
 đầu tiên, rồi ghép nối các thiết bị còn lại.
 
+Thao tác xóa cũng được đồng bộ. Ghép nối thiết bị thứ hai trong mười phút và chỉ chấp thuận nếu cả sáu chữ số đều khớp. Tạo ghi chú thử, sửa trên thiết bị thứ hai rồi kiểm tra thay đổi trên thiết bị thứ nhất.
+
 Đã có HTTPS phía trước, từ một proxy hoặc tunnel mà bạn tin cậy? Hãy chạy
 [máy chủ trần](../server.md#already-have-a-tls-terminator-docker) thay vào đó.
 
+## Tìm thứ bạn cần
+
+Mọi trang cũng có trên [trang tài liệu](https://snaraj.github.io/obsync/) (bằng tiếng Anh).
+
+[Chọn cách thiết lập](../setup.md) · [Sử dụng hằng ngày](../daily-use.md) · [Xung đột](../conflicts.md) · [Khôi phục](../recovery.md)
+
+[Chạy máy chủ](../server.md) · [Kubernetes](../kubernetes.md) · [Bảng điều khiển](../dashboard.md)
+
+[Mô hình mối đe dọa](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[tất cả các trang](../README.md)
+
+## Plugin này truy cập những gì
+
+- **Máy chủ của bạn, không gì khác.** Mọi yêu cầu đều đi tới **Server URL** mà bạn nhập; không đo đạc từ xa, không bên thứ ba.
+- **Một tài khoản trên máy chủ đó**, được tạo từ token thiết lập; tài khoản Obsidian của bạn không đóng vai trò gì.
+- **GitHub Releases, thông qua Obsidian**, để cài và cập nhật; Obsidian bỏ qua các tệp phát hành phụ thêm.
+- **Danh sách tệp trong khối lưu trữ của bạn**, để quyết định đồng bộ những gì; thư mục ẩn (`.obsidian`, `.git`) và thư mục là liên kết tượng trưng được bỏ qua.
+- **Clipboard, chỉ được ghi vào** bởi **Copy code** và **Copy link** trong **Pair a new device**, không bao giờ bị đọc.
+- **Trình duyệt của bạn, khi bạn mở hướng dẫn thiết lập.** Hướng dẫn của dự án mở ra ở đó; bản thân plugin không gửi gì cả.
+
+[Quyền riêng tư](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Các phiên bản
 
-Bản LATEST là thẻ mới nhất trên
-[trang Releases](https://github.com/snaraj/obsync/releases/latest). Đó là bản
-Obsidian cài đặt và cập nhật lên. `main` là EDGE: những thay đổi đã được hợp
-nhất nhưng chưa phát hành, dành cho người tự build từ mã nguồn. Không có kênh
-beta và không có thẻ tiền phát hành. Mục Unreleased trong changelog là bản ghi
-của EDGE.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Câu hỏi, lỗi và bảo mật
 
