@@ -16,46 +16,19 @@ assinatura nem conta em nenhum outro lugar.
 
 ## Instalar
 
+> - Faça primeiro um backup do seu cofre. Guarde a cópia de recuperação completa fora deste dispositivo, incluindo o marcador de formato `obsync-recovery-v2` e as 24 palavras.
+> - Nunca o rode junto de outra sincronização (Obsidian Sync, uma pasta na nuvem, outro plugin) no mesmo cofre.
+
+Por padrão, todo o cofre é sincronizado. Escolha as pastas antes de configurar. Se o cofre já existe, confira as opções de recuperação. Cole de novo o backup salvo para confirmá-lo. Não envie o código nem o link por e-mail ou chat. Confira o dispositivo e o cofre. [Início rápido](../quickstart.md#existing-vaults-and-key-changes)
+
 Instale o plugin em **Configurações → Plugins não oficiais → Procurar**.
 Busque **Self Hosted Private Sync** (id do plugin `obsync-private-sync`). Ele
 precisa do Obsidian 1.13.0 ou mais novo. As configurações dele abrem com o
 guia de configuração, a um clique de distância.
 
-> - Ele sincroniza com um servidor que **você** roda: sem serviço hospedado, sem conta em outro lugar.
-> - Faça primeiro um backup do seu cofre. Guarde a cópia de recuperação completa fora deste dispositivo, incluindo o marcador de formato `obsync-recovery-v2` e as 24 palavras.
-> - Nunca o rode junto de outra sincronização (Obsidian Sync, uma pasta na nuvem, outro plugin) no mesmo cofre.
 > - Software jovem: leia a entrada do [`CHANGELOG.md`](../../CHANGELOG.md) da sua versão, atualize todos os dispositivos e saiba o que cada [sessão de validação](../validation-runs/) cobriu.
 
 ![As configurações do plugin abrindo com Get started: a linha Setup guide e o seu botão Open the guide, acima do campo Server URL](../assets/settings-get-started.png)
-
-## Encontre o que você precisa
-
-Todas as páginas também estão no [site da documentação](https://snaraj.github.io/obsync/) (em inglês).
-
-**Usar o obsync**
-
-[Escolha a sua configuração](../setup.md) · [Uso diário](../daily-use.md) · [Conflitos](../conflicts.md) · [Recuperação](../recovery.md)
-
-**Rodar um servidor**
-
-[Rodar o servidor](../server.md) · [Kubernetes](../kubernetes.md) · [O painel](../dashboard.md)
-
-**Confiança e privacidade**
-
-[Modelo de ameaças](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[todas as páginas](../README.md)
-
-## O que este plugin acessa
-
-- **O seu servidor, e mais nada.** Toda requisição vai para a **Server URL** que você digita; sem telemetria, sem terceiros.
-- **Uma conta nesse servidor**, criada a partir do token de configuração; a sua conta do Obsidian não tem papel nenhum.
-- **Os GitHub Releases, pelo Obsidian**, para instalar e atualizar; o Obsidian ignora os arquivos extras do release.
-- **A lista de arquivos do seu cofre**, para decidir o que sincronizar; pastas ocultas (`.obsidian`, `.git`) e pastas que são links simbólicos ficam de fora.
-- **A área de transferência, apenas escrita** por **Copy code** e **Copy link** em **Pair a new device**, nunca lida.
-- **O seu navegador, quando você pede o guia de configuração.** O guia do projeto abre nele; o próprio plugin não envia nada.
-
-O que o servidor pode e o que não pode ver: [`SECURITY.md`](../../SECURITY.md) e o [modelo de ameaças](../threat-model.md).
 
 ## Começar a sincronizar
 
@@ -74,12 +47,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Inicie o servidor:**
+**2.** Substitua os exemplos pelo digest verificado, pelo nome do servidor, pelo endereço e por dois limites que juntos caibam no disco. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -99,6 +74,8 @@ recuperação:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Com o contêiner parado (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -108,18 +85,38 @@ docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 Instale o plugin e siga o [Início rápido](../quickstart.md): configure o
 primeiro dispositivo e depois pareie os outros.
 
+As exclusões também são sincronizadas. Pareie o segundo dispositivo em até dez minutos e aprove apenas se os seis dígitos coincidirem. Crie uma nota de teste, edite-a no segundo dispositivo e confira a alteração no primeiro.
+
 Já tem HTTPS na frente, vindo de um proxy ou de um túnel em que você confia?
 Rode o [servidor puro](../server.md#already-have-a-tls-terminator-docker) no
 lugar deste caminho.
 
+## Encontre o que você precisa
+
+Todas as páginas também estão no [site da documentação](https://snaraj.github.io/obsync/) (em inglês).
+
+[Escolha a sua configuração](../setup.md) · [Uso diário](../daily-use.md) · [Conflitos](../conflicts.md) · [Recuperação](../recovery.md)
+
+[Rodar o servidor](../server.md) · [Kubernetes](../kubernetes.md) · [O painel](../dashboard.md)
+
+[Modelo de ameaças](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[todas as páginas](../README.md)
+
+## O que este plugin acessa
+
+- **O seu servidor, e mais nada.** Toda requisição vai para a **Server URL** que você digita; sem telemetria, sem terceiros.
+- **Uma conta nesse servidor**, criada a partir do token de configuração; a sua conta do Obsidian não tem papel nenhum.
+- **Os GitHub Releases, pelo Obsidian**, para instalar e atualizar; o Obsidian ignora os arquivos extras do release.
+- **A lista de arquivos do seu cofre**, para decidir o que sincronizar; pastas ocultas (`.obsidian`, `.git`) e pastas que são links simbólicos ficam de fora.
+- **A área de transferência, apenas escrita** por **Copy code** e **Copy link** em **Pair a new device**, nunca lida.
+- **O seu navegador, quando você pede o guia de configuração.** O guia do projeto abre nele; o próprio plugin não envia nada.
+
+[Privacidade](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Versões
 
-A versão LATEST é a tag mais recente na
-[página de Releases](https://github.com/snaraj/obsync/releases/latest). É ela
-que o Obsidian instala e para a qual ele atualiza. `main` é a EDGE: trabalho já
-mesclado, mas ainda não lançado, para quem compila a partir do código-fonte.
-Não há canal beta nem tag de pré-lançamento. A seção Unreleased do changelog é
-o registro da EDGE.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Dúvidas, bugs e segurança
 

@@ -16,47 +16,19 @@ maupun seluler. Tanpa langganan dan tanpa akun di tempat lain.
 
 ## Pasang
 
+> - Cadangkan vault Anda terlebih dahulu. Simpan seluruh cadangan pemulihan di luar perangkat ini, termasuk penanda format `obsync-recovery-v2` dan semua 24 kata.
+> - Jangan pernah menjalankannya berdampingan dengan sinkronisasi lain (Obsidian Sync, folder cloud, plugin lain) pada satu vault.
+
+Secara bawaan seluruh brankas disinkronkan. Pilih folder sebelum menyiapkan perangkat. Untuk brankas yang sudah ada, periksa opsi pemulihan. Tempel kembali cadangan tersimpan untuk konfirmasi. Jangan kirim kode atau tautan lewat surel atau obrolan. Periksa perangkat dan brankas. [Panduan cepat](../quickstart.md#existing-vaults-and-key-changes)
+
 Pasang plugin lewat **Pengaturan → Plugin komunitas → Telusuri**. Cari
 **Self Hosted Private Sync** (id plugin `obsync-private-sync`). Plugin ini
 memerlukan Obsidian 1.13.0 atau yang lebih baru. Pengaturannya terbuka dengan
 panduan penyiapan, cukup sekali ketuk.
 
-> - Plugin ini menyinkronkan ke server yang **Anda** jalankan: tidak ada layanan yang dihosting pihak lain, tidak ada akun di tempat lain.
-> - Cadangkan vault Anda terlebih dahulu. Simpan seluruh cadangan pemulihan di luar perangkat ini, termasuk penanda format `obsync-recovery-v2` dan semua 24 kata.
-> - Jangan pernah menjalankannya berdampingan dengan sinkronisasi lain (Obsidian Sync, folder cloud, plugin lain) pada satu vault.
 > - Perangkat lunak yang masih muda: baca entri [`CHANGELOG.md`](../../CHANGELOG.md) untuk versi Anda, perbarui setiap perangkat, dan ketahui apa yang dicakup setiap [sesi validasi](../validation-runs/).
 
 ![Pengaturan plugin terbuka dengan Get started: baris Setup guide dan tombol Open the guide miliknya, di atas kolom Server URL](../assets/settings-get-started.png)
-
-## Temukan yang Anda perlukan
-
-Setiap halaman juga ada di [situs dokumentasi](https://snaraj.github.io/obsync/).
-Halaman yang ditautkan berbahasa Inggris.
-
-**Memakai obsync**
-
-[Pilih penyiapan Anda](../setup.md) · [Penggunaan sehari-hari](../daily-use.md) · [Konflik](../conflicts.md) · [Pemulihan](../recovery.md)
-
-**Menjalankan server**
-
-[Menjalankan server](../server.md) · [Kubernetes](../kubernetes.md) · [Dasbor](../dashboard.md)
-
-**Kepercayaan dan privasi**
-
-[Model ancaman](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[semua halaman](../README.md)
-
-## Apa yang diakses plugin ini
-
-- **Server Anda sendiri, tidak ada yang lain.** Setiap permintaan menuju **Server URL** yang Anda ketik; tanpa telemetri, tanpa pihak ketiga.
-- **Sebuah akun di server itu**, dibuat dari token penyiapan; akun Obsidian Anda tidak berperan sama sekali.
-- **GitHub Releases, lewat Obsidian**, untuk pemasangan dan pembaruan; Obsidian mengabaikan aset rilis tambahannya.
-- **Daftar berkas vault Anda**, untuk memutuskan apa yang disinkronkan; folder tersembunyi (`.obsidian`, `.git`) dan folder tautan simbolik dilewati.
-- **Papan klip, hanya untuk ditulisi**, oleh **Copy code** dan **Copy link** di **Pair a new device**; tidak pernah dibaca.
-- **Peramban Anda, saat Anda meminta panduan penyiapan.** Panduan proyek dibuka di sana; plugin itu sendiri tidak mengirim apa pun.
-
-Apa yang bisa dan tidak bisa dilihat server: [`SECURITY.md`](../../SECURITY.md) dan [model ancaman](../threat-model.md).
 
 ## Mulai menyinkronkan
 
@@ -76,12 +48,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Jalankan server:**
+**2.** Ganti contoh dengan digest terverifikasi, nama server, alamat, dan dua batas penyimpanan yang jika dijumlahkan tidak melebihi ruang kosong. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -100,6 +74,8 @@ cara masuk pemulihan bagi dasbor. Jagalah seperti frasa pemulihan:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Jika kontainer berhenti (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -109,18 +85,39 @@ docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 Pasang plugin, lalu ikuti [Panduan cepat](../quickstart.md): siapkan
 perangkat pertama, lalu sandingkan perangkat lainnya.
 
+Penghapusan juga disinkronkan. Pasangkan perangkat kedua dalam sepuluh menit dan setujui hanya jika keenam angka cocok. Buat catatan uji, sunting di perangkat kedua, lalu periksa perubahan di perangkat pertama.
+
 Sudah punya HTTPS di depan, dari proksi atau tunnel yang Anda percayai?
 Jalankan [server polos](../server.md#already-have-a-tls-terminator-docker)
 sebagai gantinya.
 
+## Temukan yang Anda perlukan
+
+Setiap halaman juga ada di [situs dokumentasi](https://snaraj.github.io/obsync/).
+Halaman yang ditautkan berbahasa Inggris.
+
+[Pilih penyiapan Anda](../setup.md) · [Penggunaan sehari-hari](../daily-use.md) · [Konflik](../conflicts.md) · [Pemulihan](../recovery.md)
+
+[Menjalankan server](../server.md) · [Kubernetes](../kubernetes.md) · [Dasbor](../dashboard.md)
+
+[Model ancaman](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[semua halaman](../README.md)
+
+## Apa yang diakses plugin ini
+
+- **Server Anda sendiri, tidak ada yang lain.** Setiap permintaan menuju **Server URL** yang Anda ketik; tanpa telemetri, tanpa pihak ketiga.
+- **Sebuah akun di server itu**, dibuat dari token penyiapan; akun Obsidian Anda tidak berperan sama sekali.
+- **GitHub Releases, lewat Obsidian**, untuk pemasangan dan pembaruan; Obsidian mengabaikan aset rilis tambahannya.
+- **Daftar berkas vault Anda**, untuk memutuskan apa yang disinkronkan; folder tersembunyi (`.obsidian`, `.git`) dan folder tautan simbolik dilewati.
+- **Papan klip, hanya untuk ditulisi**, oleh **Copy code** dan **Copy link** di **Pair a new device**; tidak pernah dibaca.
+- **Peramban Anda, saat Anda meminta panduan penyiapan.** Panduan proyek dibuka di sana; plugin itu sendiri tidak mengirim apa pun.
+
+[Privasi](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Versi
 
-Rilis LATEST adalah tag terbaru di
-[halaman Releases](https://github.com/snaraj/obsync/releases/latest). Itulah
-yang dipasang Obsidian dan yang menjadi tujuan pembaruannya. `main` adalah
-EDGE: pekerjaan yang sudah digabungkan tetapi belum dirilis, untuk orang yang
-membangun dari kode sumber. Tidak ada kanal beta dan tidak ada tag
-prarilis. Bagian "Unreleased" di catatan perubahan mencatat isi EDGE.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Pertanyaan, bug, dan keamanan
 

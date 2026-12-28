@@ -15,46 +15,19 @@ masaüstünde ve mobilde çalışır. Abonelik yok, başka hiçbir yerde hesap y
 
 ## Kurulum
 
+> - Önce kasanızı yedekleyin. Biçim işareti `obsync-recovery-v2` ve 24 kelimenin tamamı dahil olmak üzere kurtarma yedeğinin tümünü bu cihazın dışında saklayın.
+> - Onu tek bir kasa üzerinde başka bir eşitlemenin (Obsidian Sync, bir bulut klasörü, başka bir eklenti) yanında asla çalıştırmayın.
+
+Varsayılan olarak tüm kasa eşitlenir. Önce klasörleri seçin. Mevcut bir kasa için kurtarma seçeneklerini inceleyin. Kaydettiğiniz yedeği tekrar yapıştırarak doğrulayın. Kodu veya bağlantıyı e-posta ya da sohbetle paylaşmayın. Cihazı ve kasayı kontrol edin. [Hızlı başlangıç](../quickstart.md#existing-vaults-and-key-changes)
+
 Eklentiyi **Ayarlar → Topluluk Eklentileri → Göz at** yolundan kurun.
 **Self Hosted Private Sync** adını arayın (eklenti kimliği
 `obsync-private-sync`). Obsidian 1.13.0 veya daha yenisi gerekir. Ayarları
 kurulum kılavuzuyla başlar; kılavuzu tek bir düğmeyle açarsınız.
 
-> - **Sizin** çalıştırdığınız bir sunucuyla eşitlenir: barındırılan bir hizmet yok, başka hiçbir yerde hesap yok.
-> - Önce kasanızı yedekleyin. Biçim işareti `obsync-recovery-v2` ve 24 kelimenin tamamı dahil olmak üzere kurtarma yedeğinin tümünü bu cihazın dışında saklayın.
-> - Onu tek bir kasa üzerinde başka bir eşitlemenin (Obsidian Sync, bir bulut klasörü, başka bir eklenti) yanında asla çalıştırmayın.
 > - Genç yazılım: sürümünüzün [`CHANGELOG.md`](../../CHANGELOG.md) girdisini okuyun, her cihazı güncelleyin ve her [doğrulama çalıştırmasının](../validation-runs/) neyi kapsadığını bilin.
 
 ![Eklentinin ayarları Get started ile açılıyor: Setup guide satırı ve Open the guide düğmesi, Server URL alanının üstünde](../assets/settings-get-started.png)
-
-## Aradığınızı bulun
-
-Her sayfa [belge sitesinde](https://snaraj.github.io/obsync/) de var (İngilizce).
-
-**obsync'i kullanmak**
-
-[Kurulumunuzu seçin](../setup.md) · [Günlük kullanım](../daily-use.md) · [Çakışmalar](../conflicts.md) · [Kurtarma](../recovery.md)
-
-**Sunucu çalıştırmak**
-
-[Sunucuyu çalıştırma](../server.md) · [Kubernetes](../kubernetes.md) · [Pano](../dashboard.md)
-
-**Güven ve gizlilik**
-
-[Tehdit modeli](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
-
-[tüm sayfalar](../README.md)
-
-## Bu eklenti neye erişir
-
-- **Kendi sunucunuz, başka hiçbir yer.** Her istek, yazdığınız **Server URL** adresine gider; telemetri yok, üçüncü taraf yok.
-- **O sunucudaki bir hesap**, kurulum belirtecinden oluşturulur; Obsidian hesabınızın bunda hiçbir rolü yoktur.
-- **Kurulum ve güncelleme için, Obsidian üzerinden GitHub Releases**; Obsidian sürümdeki fazladan dosyaları yok sayar.
-- **Kasanızın dosya listesi**, neyin eşitleneceğine karar vermek için; gizli (`.obsidian`, `.git`) ve sembolik bağlantılı klasörler atlanır.
-- **Kopyalama panosu, yalnızca yazılır**: ona yalnızca **Pair a new device** içindeki **Copy code** ve **Copy link** yazar, asla okunmaz.
-- **Kurulum kılavuzunu istediğinizde tarayıcınız.** Projenin kılavuzu orada açılır; eklentinin kendisi hiçbir şey göndermez.
-
-Sunucunun neyi görebildiği ve neyi göremediği: [`SECURITY.md`](../../SECURITY.md) ve [tehdit modeli](../threat-model.md).
 
 ## Eşitlemeye başlayın
 
@@ -74,12 +47,14 @@ cosign verify ghcr.io/snaraj/obsync:vX.Y.Z \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-**2. Sunucuyu başlatın:**
+**2.** Örnekleri doğrulanmış özet, sunucu adı, adres ve toplamı diske sığan iki depolama sınırıyla değiştirin. [Docker Compose](../server.md#any-network-no-provider-compose-with-caddy)
 
 ```sh
 OBSYNC_IMAGE=ghcr.io/snaraj/obsync@sha256:<digest> \
   OBSYNC_HOST=sync.example.org \
   OBSYNC_BIND_ADDRESS=192.168.1.10 \
+  OBSYNC_BLOBS_CAPACITY=200GiB \
+  OBSYNC_JOURNAL_CAPACITY=4GiB \
   docker compose -f deploy/compose/docker-compose.yml up -d
 ```
 
@@ -98,6 +73,8 @@ yolu olarak kalır. Onu kurtarma ifadesi kadar özenle koruyun:
 docker exec obsync-obsync-1 obsyncd setup-token
 ```
 
+Kapsayıcı durduysa (POSIX)
+
 ```sh
 docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 ```
@@ -107,18 +84,39 @@ docker cp obsync-obsync-1:/data/journal/v1/setup-token - | tar -xO
 Eklentiyi kurun, ardından [Hızlı başlangıç](../quickstart.md) sayfasını
 izleyin: ilk cihazı kurun, sonra diğerlerini eşleyin.
 
+Silme işlemleri de eşitlenir. İkinci cihazı on dakika içinde eşleyin ve yalnızca altı rakam da aynıysa onaylayın. Bir deneme notu oluşturun, ikinci cihazda düzenleyin ve ilk cihazda değişikliği kontrol edin.
+
 Önünde zaten güvendiğiniz bir vekil sunucudan ya da tünelden gelen HTTPS mi
 var? Bunun yerine
 [yalın sunucuyu](../server.md#already-have-a-tls-terminator-docker)
 çalıştırın.
 
+## Aradığınızı bulun
+
+Her sayfa [belge sitesinde](https://snaraj.github.io/obsync/) de var (İngilizce).
+
+[Kurulumunuzu seçin](../setup.md) · [Günlük kullanım](../daily-use.md) · [Çakışmalar](../conflicts.md) · [Kurtarma](../recovery.md)
+
+[Sunucuyu çalıştırma](../server.md) · [Kubernetes](../kubernetes.md) · [Pano](../dashboard.md)
+
+[Tehdit modeli](../threat-model.md) · [`SECURITY.md`](../../SECURITY.md)
+
+[tüm sayfalar](../README.md)
+
+## Bu eklenti neye erişir
+
+- **Kendi sunucunuz, başka hiçbir yer.** Her istek, yazdığınız **Server URL** adresine gider; telemetri yok, üçüncü taraf yok.
+- **O sunucudaki bir hesap**, kurulum belirtecinden oluşturulur; Obsidian hesabınızın bunda hiçbir rolü yoktur.
+- **Kurulum ve güncelleme için, Obsidian üzerinden GitHub Releases**; Obsidian sürümdeki fazladan dosyaları yok sayar.
+- **Kasanızın dosya listesi**, neyin eşitleneceğine karar vermek için; gizli (`.obsidian`, `.git`) ve sembolik bağlantılı klasörler atlanır.
+- **Kopyalama panosu, yalnızca yazılır**: ona yalnızca **Pair a new device** içindeki **Copy code** ve **Copy link** yazar, asla okunmaz.
+- **Kurulum kılavuzunu istediğinizde tarayıcınız.** Projenin kılavuzu orada açılır; eklentinin kendisi hiçbir şey göndermez.
+
+[Gizlilik](../privacy.md) · [SECURITY.md](../../SECURITY.md)
+
 ## Sürümler
 
-LATEST sürüm, [Releases sayfasındaki](https://github.com/snaraj/obsync/releases/latest)
-en yeni etikettir. Obsidian'ın kurduğu ve güncellediği sürüm budur. `main` ise
-EDGE'dir: birleştirilmiş ama henüz yayımlanmamış iş, kaynaktan derleyenler
-için. Beta kanalı ve ön sürüm etiketi yoktur. Değişiklik günlüğünün
-Unreleased bölümü EDGE'in kaydıdır.
+[GitHub Releases](https://github.com/snaraj/obsync/releases/latest) · [CHANGELOG](../../CHANGELOG.md) · [LATEST / EDGE](../README.md)
 
 ## Sorular, hatalar ve güvenlik
 
